@@ -397,7 +397,7 @@ html[lang^="zh"] .prose {
 
 .copy-code-btn[data-copied="true"] {
   border-color: var(--accent-teal);
-  background-color: var(--accent-teal-soft);
+  background-color: var(--bg-surface);
   color: var(--accent-teal);
 }
 

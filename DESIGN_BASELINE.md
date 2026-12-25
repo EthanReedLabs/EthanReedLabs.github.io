@@ -52,8 +52,8 @@ All 15 technical diagrams across the 5-part series use a hand-drawn whiteboard s
 | `--ink-primary` | `#1C1917` | > 14:1 (AAA) | Headings, primary body prose, wordmark |
 | `--ink-secondary` | `#44403C` | > 9:1 (AAA) | Subtitles, lead excerpts, navigation links |
 | `--ink-muted` | `#655F58` | > 5.5:1 (AA+) | Dates, reading time, figure captions, TOC labels |
-| `--accent-terracotta` | `#B83B2E` | > 5.5:1 (AA+) | Primary links, reading progress hairline, active TOC indicator, part badges |
-| `--accent-teal` | `#0F766E` | > 5.2:1 (AA+) | Secondary technical accents, inline code highlights, copied confirmation state |
+| `--accent-terracotta` | `#B83B2E` | 5.38:1 (AA+; 5.57:1 vs `#FDFDFB`) | Primary links, reading progress hairline, active TOC indicator, part badges |
+| `--accent-teal` | `#0F766E` | 5.20:1 (AA+; 5.37:1 vs `#FDFDFB`) | Secondary technical accents, inline code highlights, copied confirmation state |
 | `--border-hairline` | `#E6E2D8` | — | 1px dividers, card outlines, figure frames, table borders |
 
 ### Typography Stacks (100% Offline, Zero External CDNs)
