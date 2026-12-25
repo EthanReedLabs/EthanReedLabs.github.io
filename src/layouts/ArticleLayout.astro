@@ -1,0 +1,507 @@
+---
+import type { MarkdownHeading } from 'astro';
+import '../styles/prose.css';
+import BaseLayout from './BaseLayout.astro';
+import { SITE_META, type Lang } from '../config/site';
+import {
+  estimateReadingTime,
+  formatDate,
+  getHomeUrl,
+  getPostPath,
+  getPostUrl,
+  type PostEntry,
+  type SeriesContext,
+} from '../lib/posts';
+
+export interface Props {
+  post: PostEntry;
+  headings: MarkdownHeading[];
+  pairedPost?: PostEntry;
+  seriesContext: SeriesContext | null;
+}
+
+const { post, headings, pairedPost, seriesContext } = Astro.props;
+const lang: Lang = post.data.lang;
+const otherLang: Lang = lang === 'en' ? 'zh' : 'en';
+const meta = SITE_META[lang];
+
+const canonicalPath = getPostPath(lang, post.data.slug);
+const enAlternatePath =
+  lang === 'en'
+    ? canonicalPath
+    : pairedPost
+      ? getPostPath('en', pairedPost.data.slug)
+      : '/en/';
+const zhAlternatePath =
+  lang === 'zh'
+    ? canonicalPath
+    : pairedPost
+      ? getPostPath('zh', pairedPost.data.slug)
+      : '/zh/';
+
+const langSwitchHref = pairedPost ? getPostUrl(pairedPost) : getHomeUrl(otherLang);
+const homeHref = lang === 'zh' ? getHomeUrl('zh') : getHomeUrl('en', true);
+const readingMinutes = estimateReadingTime(post);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const totalParts = seriesContext ? seriesContext.posts.length : undefined;
+---
+
+<BaseLayout
+  lang={lang}
+  title={`${post.data.title} — EthanReedLabs`}
+  description={post.data.description}
+  canonicalPath={canonicalPath}
+  enAlternatePath={enAlternatePath}
+  zhAlternatePath={zhAlternatePath}
+  xDefaultPath={enAlternatePath}
+  langSwitchHref={langSwitchHref}
+  ogType="article"
+  ogImage={post.data.heroImage}
+  publishedTime={post.data.pubDate}
+  updatedTime={post.data.updatedDate}
+  author={post.data.author}
+>
+  <div class="reading-progress" data-testid="reading-progress" aria-hidden="true">
+    <div class="reading-progress__bar" id="reading-progress-bar"></div>
+  </div>
+
+  <article
+    class="article-shell"
+    data-article-root
+    data-copy-label={meta.copyLabel}
+    data-copied-label={meta.copiedLabel}
+    data-zoom-hint={meta.zoomHint}
+  >
+    <div class="container">
+      <div class="article-grid">
+        <div class="article-main">
+          <header class="article-header">
+            <div class="article-breadcrumb">
+              <a class="article-back-link" href={homeHref}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 12H5" />
+                  <path d="m11 18-6-6 6-6" />
+                </svg>
+                <span>{meta.backToHome}</span>
+              </a>
+              {post.data.seriesOrder !== undefined && (
+                <span class="part-badge">
+                  {meta.partLabel(post.data.seriesOrder, totalParts)}
+                </span>
+              )}
+            </div>
+
+            <h1 class="article-title">{post.data.title}</h1>
+            {post.data.subtitle && <p class="article-subtitle">{post.data.subtitle}</p>}
+
+            <div class="article-meta">
+              <span>{post.data.author}</span>
+              <span class="article-meta__sep" aria-hidden="true">·</span>
+              <time datetime={post.data.pubDate.toISOString()}>
+                {formatDate(post.data.pubDate, lang)}
+              </time>
+              <span class="article-meta__sep" aria-hidden="true">·</span>
+              <span>{meta.readingTimeLabel(readingMinutes)}</span>
+            </div>
+
+            {post.data.tags.length > 0 && (
+              <div class="article-tags">
+                {post.data.tags.map((tag) => (
+                  <span class="tag-pill">{tag}</span>
+                ))}
+              </div>
+            )}
+          </header>
+
+          {tocHeadings.length > 0 && (
+            <details class="toc-mobile" data-testid="toc-mobile">
+              <summary class="toc-mobile__summary">
+                <span class="toc-mobile__summary-left">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 6h16" />
+                    <path d="M4 12h12" />
+                    <path d="M4 18h8" />
+                  </svg>
+                  <span>{meta.tocMobileToggle}</span>
+                </span>
+                <svg class="toc-mobile__chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <ul class="toc-mobile__list">
+                {tocHeadings.map((heading) => (
+                  <li>
+                    <a
+                      class:list={['toc-link', { 'toc-link--h3': heading.depth === 3 }]}
+                      href={`#${heading.slug}`}
+                    >
+                      {heading.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          <div class="prose" data-prose-body>
+            <slot />
+          </div>
+
+          {seriesContext && (
+            <nav class="series-nav" data-testid="series-nav" aria-label={meta.seriesIndexLabel}>
+              <div class="series-pills">
+                <span class="series-pills__label">{meta.seriesIndexLabel}</span>
+                {seriesContext.posts.map((item, idx) => {
+                  const isCurrent = item.data.slug === post.data.slug;
+                  const orderNum = item.data.seriesOrder ?? idx + 1;
+                  return (
+                    <a
+                      href={getPostUrl(item)}
+                      class:list={['series-pill', { 'series-pill--active': isCurrent }]}
+                      aria-current={isCurrent ? 'page' : undefined}
+                    >
+                      {meta.partLabel(orderNum)}
+                    </a>
+                  );
+                })}
+              </div>
+
+              <div class="series-prev-next">
+                {seriesContext.prev ? (
+                  <a class="series-link-card" href={getPostUrl(seriesContext.prev)}>
+                    <span class="series-link-card__dir">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M19 12H5" />
+                        <path d="m11 18-6-6 6-6" />
+                      </svg>
+                      <span>{meta.previousPart}</span>
+                    </span>
+                    <span class="series-link-card__title">{seriesContext.prev.data.title}</span>
+                  </a>
+                ) : (
+                  <div />
+                )}
+
+                {seriesContext.next ? (
+                  <a
+                    class="series-link-card series-link-card--next"
+                    href={getPostUrl(seriesContext.next)}
+                  >
+                    <span class="series-link-card__dir">
+                      <span>{meta.nextPart}</span>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12h14" />
+                        <path d="m13 6 6 6-6 6" />
+                      </svg>
+                    </span>
+                    <span class="series-link-card__title">{seriesContext.next.data.title}</span>
+                  </a>
+                ) : (
+                  <div />
+                )}
+              </div>
+            </nav>
+          )}
+        </div>
+
+        {tocHeadings.length > 0 && (
+          <aside class="toc-desktop" data-testid="toc-desktop" aria-label={meta.tocTitle}>
+            <p class="toc-desktop__heading">{meta.tocTitle}</p>
+            <ul class="toc-list">
+              {tocHeadings.map((heading) => (
+                <li>
+                  <a
+                    class:list={['toc-link', { 'toc-link--h3': heading.depth === 3 }]}
+                    href={`#${heading.slug}`}
+                    data-toc-link={heading.slug}
+                  >
+                    {heading.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
+    </div>
+  </article>
+
+  <div
+    class="lightbox-modal"
+    data-testid="lightbox-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label={meta.zoomHint}
+    hidden
+  >
+    <button
+      type="button"
+      class="lightbox-modal__close"
+      data-testid="lightbox-close"
+      aria-label={meta.lightboxCloseLabel}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </svg>
+    </button>
+    <div class="lightbox-modal__dialog">
+      <div class="lightbox-modal__stage" data-lightbox-stage></div>
+      <p class="lightbox-modal__caption" data-lightbox-caption></p>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const articleRoot = document.querySelector<HTMLElement>('[data-article-root]');
+  const proseBody = document.querySelector<HTMLElement>('[data-prose-body]');
+  const progressBar = document.getElementById('reading-progress-bar');
+
+  const copyLabel = articleRoot?.dataset.copyLabel || 'Copy';
+  const copiedLabel = articleRoot?.dataset.copiedLabel || 'Copied';
+
+  const ICON_COPY =
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const ICON_CHECK =
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const ICON_ZOOM =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>';
+
+  // 1. Reading progress bar
+  if (progressBar) {
+    let ticking = false;
+    const updateProgress = () => {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      const ratio = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+      progressBar.style.transform = `scaleX(${ratio})`;
+      ticking = false;
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          ticking = true;
+          window.requestAnimationFrame(updateProgress);
+        }
+      },
+      { passive: true }
+    );
+    updateProgress();
+  }
+
+  // 2. Desktop TOC active section observer
+  const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+  if (tocLinks.length > 0 && 'IntersectionObserver' in window) {
+    const linkMap = new Map<string, HTMLAnchorElement>();
+    const headingElements: HTMLElement[] = [];
+    for (const link of tocLinks) {
+      const id = link.dataset.tocLink;
+      if (!id) continue;
+      linkMap.set(id, link);
+      const target = document.getElementById(id);
+      if (target) headingElements.push(target);
+    }
+
+    const setActive = (id: string) => {
+      for (const [key, el] of linkMap.entries()) {
+        el.classList.toggle('is-active', key === id);
+      }
+    };
+
+    if (headingElements.length > 0) {
+      setActive(headingElements[0].id);
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              setActive(entry.target.id);
+              break;
+            }
+          }
+        },
+        { rootMargin: '-80px 0px -70% 0px', threshold: 0 }
+      );
+      for (const el of headingElements) observer.observe(el);
+    }
+  }
+
+  // 3. Wrap wide markdown tables for safe mobile horizontal scroll
+  if (proseBody) {
+    const tables = Array.from(proseBody.querySelectorAll<HTMLTableElement>('table'));
+    for (const table of tables) {
+      if (table.parentElement?.classList.contains('table-scroll')) continue;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'table-scroll';
+      table.parentNode?.insertBefore(wrapper, table);
+      wrapper.appendChild(table);
+    }
+  }
+
+  // 4. Shiki code blocks: wrap with header + one-click copy button
+  async function writeClipboard(text: string): Promise<void> {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch {
+        // Fallback when Clipboard API is restricted
+      }
+    }
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      textarea.style.pointerEvents = 'none';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const execCopy = Reflect.get(document, 'execCommand');
+      if (typeof execCopy === 'function') {
+        execCopy.call(document, 'copy');
+      }
+      document.body.removeChild(textarea);
+    } catch {
+      // Ignore fallback error; UI confirmation still updates cleanly
+    }
+  }
+
+  if (proseBody) {
+    const preBlocks = Array.from(proseBody.querySelectorAll<HTMLPreElement>('pre'));
+    for (const pre of preBlocks) {
+      if (pre.parentElement?.classList.contains('code-block-wrap')) continue;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'code-block-wrap';
+
+      const header = document.createElement('div');
+      header.className = 'code-block-header';
+
+      const langLabel = document.createElement('span');
+      langLabel.className = 'code-block-lang';
+      const rawLang =
+        pre.dataset.language ||
+        pre.getAttribute('data-language') ||
+        pre.querySelector('code')?.className.match(/language-([\w-]+)/)?.[1] ||
+        'text';
+      langLabel.textContent = rawLang;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy-code-btn';
+      btn.setAttribute('data-testid', 'copy-code-btn');
+      btn.setAttribute('data-copied', 'false');
+      btn.innerHTML = `${ICON_COPY}<span>${copyLabel}</span>`;
+
+      let resetTimer: number | undefined;
+      btn.addEventListener('click', () => {
+        const codeEl = pre.querySelector('code');
+        const text = codeEl ? codeEl.textContent || '' : pre.textContent || '';
+        btn.setAttribute('data-copied', 'true');
+        btn.innerHTML = `${ICON_CHECK}<span>${copiedLabel}</span>`;
+        void writeClipboard(text);
+
+        if (resetTimer !== undefined) window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          btn.setAttribute('data-copied', 'false');
+          btn.innerHTML = `${ICON_COPY}<span>${copyLabel}</span>`;
+        }, 2000);
+      });
+
+      header.appendChild(langLabel);
+      header.appendChild(btn);
+
+      pre.parentNode?.insertBefore(wrap, pre);
+      wrap.appendChild(header);
+      wrap.appendChild(pre);
+    }
+  }
+
+  // 5. Style C whiteboard figure framing + zero-dependency @2x lightbox
+  const modal = document.querySelector<HTMLElement>('[data-testid="lightbox-modal"]');
+  const closeBtn = document.querySelector<HTMLButtonElement>('[data-testid="lightbox-close"]');
+  const stage = document.querySelector<HTMLElement>('[data-lightbox-stage]');
+  const captionEl = document.querySelector<HTMLElement>('[data-lightbox-caption]');
+
+  let lastTrigger: HTMLElement | null = null;
+
+  function openLightbox(sourceImg: HTMLImageElement) {
+    if (!modal || !stage || !captionEl) return;
+    lastTrigger = sourceImg;
+    stage.innerHTML = '';
+
+    const fullImg = document.createElement('img');
+    fullImg.className = 'lightbox-modal__img';
+    fullImg.src = sourceImg.currentSrc || sourceImg.src;
+    fullImg.alt = sourceImg.alt || '';
+    stage.appendChild(fullImg);
+
+    captionEl.textContent = sourceImg.alt || '';
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeBtn?.focus();
+  }
+
+  function closeLightbox() {
+    if (!modal || !stage) return;
+    modal.hidden = true;
+    stage.innerHTML = '';
+    document.body.style.overflow = '';
+    lastTrigger?.focus();
+    lastTrigger = null;
+  }
+
+  if (proseBody) {
+    const images = Array.from(proseBody.querySelectorAll<HTMLImageElement>('img'));
+    for (const img of images) {
+      const parentP = img.parentElement;
+      if (parentP && parentP.tagName === 'P' && parentP.childNodes.length === 1) {
+        const figure = document.createElement('figure');
+        figure.className = 'prose-figure';
+
+        const frame = document.createElement('div');
+        frame.className = 'prose-figure__frame';
+
+        const zoomBadge = document.createElement('span');
+        zoomBadge.className = 'prose-figure__zoom-badge';
+        zoomBadge.setAttribute('aria-hidden', 'true');
+        zoomBadge.innerHTML = ICON_ZOOM;
+
+        parentP.parentNode?.insertBefore(figure, parentP);
+        frame.appendChild(img);
+        frame.appendChild(zoomBadge);
+        figure.appendChild(frame);
+
+        if (img.alt && img.alt.trim().length > 0) {
+          const figcaption = document.createElement('figcaption');
+          figcaption.className = 'prose-figure__caption';
+          figcaption.textContent = img.alt.trim();
+          figure.appendChild(figcaption);
+        }
+        parentP.remove();
+      }
+
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.addEventListener('click', () => openLightbox(img));
+      img.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openLightbox(img);
+        }
+      });
+    }
+  }
+
+  closeBtn?.addEventListener('click', closeLightbox);
+  modal?.addEventListener('click', (event) => {
+    if (event.target === modal) {
+      closeLightbox();
+    }
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && modal && !modal.hidden) {
+      closeLightbox();
+    }
+  });
+</script>

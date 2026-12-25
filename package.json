@@ -1,0 +1,24 @@
+{
+  "name": "ethanreedlabs-blog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "EthanReedLabs — Bilingual static engineering blog built with Astro v5",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/rss": "^4.0.11",
+    "@astrojs/sitemap": "^3.3.0",
+    "astro": "^5.7.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "typescript": "^5.8.2"
+  }
+}

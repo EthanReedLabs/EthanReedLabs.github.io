@@ -1,0 +1,42 @@
+---
+import { render } from 'astro:content';
+import ArticleLayout from '../../../layouts/ArticleLayout.astro';
+import {
+  findTranslation,
+  getPublishedPosts,
+  getSeriesContext,
+  type PostEntry,
+} from '../../../lib/posts';
+
+export async function getStaticPaths() {
+  const allPosts = await getPublishedPosts();
+  const zhPosts = allPosts.filter((post) => post.data.lang === 'zh');
+
+  return zhPosts.map((post) => ({
+    params: { slug: post.data.slug },
+    props: {
+      post,
+      pairedPost: findTranslation(allPosts, post, 'en'),
+      seriesContext: getSeriesContext(zhPosts, post),
+    },
+  }));
+}
+
+interface Props {
+  post: PostEntry;
+  pairedPost?: PostEntry;
+  seriesContext: ReturnType<typeof getSeriesContext>;
+}
+
+const { post, pairedPost, seriesContext } = Astro.props;
+const { Content, headings } = await render(post);
+---
+
+<ArticleLayout
+  post={post}
+  headings={headings}
+  pairedPost={pairedPost}
+  seriesContext={seriesContext}
+>
+  <Content />
+</ArticleLayout>

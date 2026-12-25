@@ -1,0 +1,27 @@
+---
+import { BRAND_NAME, SITE_META, type Lang } from '../config/site';
+import { withBase } from '../lib/posts';
+
+export interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const meta = SITE_META[lang];
+---
+
+<footer class="site-footer">
+  <div class="container site-footer__inner">
+    <div class="site-footer__brand">
+      <span class="site-footer__name">{BRAND_NAME}</span>
+      <span aria-hidden="true">·</span>
+      <span>{meta.footerColophon}</span>
+    </div>
+    <div class="site-footer__links">
+      <a href={withBase('/en/')}>English</a>
+      <a href={withBase('/zh/')}>中文</a>
+      <a href={withBase('/rss-en.xml')}>RSS (EN)</a>
+      <a href={withBase('/rss-zh.xml')}>RSS (ZH)</a>
+    </div>
+  </div>
+</footer>

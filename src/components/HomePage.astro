@@ -1,0 +1,121 @@
+---
+import { SITE_META, type Lang } from '../config/site';
+import { estimateReadingTime, formatDate, getPostUrl, withBase, type PostEntry } from '../lib/posts';
+
+export interface Props {
+  lang: Lang;
+  posts: PostEntry[];
+}
+
+const { lang, posts } = Astro.props;
+const meta = SITE_META[lang];
+const totalParts = posts.filter((p) => p.data.seriesOrder !== undefined).length;
+---
+
+<section class="masthead">
+  <div class="container">
+    <div class="masthead__grid">
+      <p class="masthead__eyebrow">{meta.mastheadEyebrow}</p>
+      <h1 class="masthead__title">{meta.mastheadTitle}</h1>
+      <p class="masthead__intro">{meta.mastheadIntro}</p>
+      <div class="masthead__meta">
+        <span class="masthead__meta-item">
+          <span class="masthead__meta-dot" aria-hidden="true"></span>
+          <span>{lang === 'zh' ? '中英双语同步维护' : 'Paired EN & ZH editions'}</span>
+        </span>
+        {posts.length > 0 && (
+          <span class="masthead__meta-item">
+            {lang === 'zh' ? `已收录 ${posts.length} 篇深度长文` : `${posts.length} long-form essays`}
+          </span>
+        )}
+        <span class="masthead__meta-item">
+          {lang === 'zh' ? '手绘白板架构图谱' : 'Hand-drawn whiteboard diagrams'}
+        </span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="series-section" id="series">
+  <div class="container">
+    <div class="series-header">
+      <div class="series-header__copy">
+        <p class="series-header__kicker">{meta.seriesKicker}</p>
+        <h2 class="series-header__title">{meta.seriesTitle}</h2>
+        <p class="series-header__desc">{meta.seriesDescription}</p>
+      </div>
+    </div>
+
+    {posts.length === 0 ? (
+      <div class="empty-state">
+        <h3 class="empty-state__title">{meta.emptyStateTitle}</h3>
+        <p class="empty-state__body">{meta.emptyStateBody}</p>
+      </div>
+    ) : (
+      <ol class="post-list">
+        {posts.map((post) => {
+          const href = getPostUrl(post);
+          const minutes = estimateReadingTime(post);
+          const heroSrc = post.data.heroImage ? withBase(post.data.heroImage) : undefined;
+          const visibleTags = post.data.tags.slice(0, 3);
+          return (
+            <li class="post-card">
+              <a
+                class:list={['post-card__link', { 'post-card__link--no-thumb': !heroSrc }]}
+                href={href}
+              >
+                <div class="post-card__body">
+                  <div class="post-card__topline">
+                    {post.data.seriesOrder !== undefined && (
+                      <span class="part-badge">
+                        {meta.partLabel(post.data.seriesOrder, totalParts > 1 ? totalParts : undefined)}
+                      </span>
+                    )}
+                    <time datetime={post.data.pubDate.toISOString()}>
+                      {formatDate(post.data.pubDate, lang)}
+                    </time>
+                    <span aria-hidden="true">·</span>
+                    <span>{meta.readingTimeLabel(minutes)}</span>
+                  </div>
+
+                  <h3 class="post-card__title">{post.data.title}</h3>
+                  {(post.data.subtitle || post.data.description) && (
+                    <p class="post-card__subtitle">
+                      {post.data.subtitle || post.data.description}
+                    </p>
+                  )}
+
+                  <div class="post-card__footer">
+                    <div class="tag-row">
+                      {visibleTags.map((tag) => (
+                        <span class="tag-pill">{tag}</span>
+                      ))}
+                    </div>
+                    <span class="post-card__cta">
+                      <span>{meta.readEssay}</span>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12h14" />
+                        <path d="m13 6 6 6-6 6" />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
+
+                {heroSrc && (
+                  <div class="post-card__thumb-frame">
+                    <img
+                      class="post-card__thumb"
+                      src={heroSrc}
+                      alt={post.data.title}
+                      decoding="async"
+                    />
+                  </div>
+                )}
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    )}
+  </div>
+</section>

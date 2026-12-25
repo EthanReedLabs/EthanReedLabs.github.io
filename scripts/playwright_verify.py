@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""In-process static server + Playwright visual capture and causal DOM interaction verifier."""
+
+import sys
+
+sys.dont_write_bytecode = True
+
+import argparse
+import functools
+import http.server
+import json
+import threading
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+
+class QuietStaticHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        return
+
+
+def start_static_server(
+    dist_dir: Path, port: int
+) -> Tuple[http.server.ThreadingHTTPServer, threading.Thread, str]:
+    handler = functools.partial(QuietStaticHandler, directory=str(dist_dir))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    actual_port = server.server_address[1]
+    return server, thread, f"http://127.0.0.1:{actual_port}"
+
+
+def launch_browser(playwright_obj: Any) -> Any:
+    try:
+        return playwright_obj.chromium.launch(channel="msedge", headless=True)
+    except Exception:
+        return playwright_obj.chromium.launch(headless=True)
+
+
+def inspect_view(
+    browser: Any,
+    base_url: str,
+    route: str,
+    viewport: Dict[str, int],
+    screenshot_path: Path,
+) -> Dict[str, Any]:
+    console_errors: List[str] = []
+    page_errors: List[str] = []
+    http_errors: List[str] = []
+
+    context = browser.new_context(viewport=viewport, device_scale_factor=2)
+    page = context.new_page()
+    page.on(
+        "console",
+        lambda msg: console_errors.append(msg.text) if msg.type == "error" else None,
+    )
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.on(
+        "response",
+        lambda res: http_errors.append(f"{res.status} {res.url}") if res.status >= 400 else None,
+    )
+
+    try:
+        url = f"{base_url}{route}"
+        page.goto(url, wait_until="networkidle", timeout=30000)
+        page.wait_for_load_state("load")
+
+        # Capture crisp @2x viewport screenshot at top of page
+        screenshot_path.parent.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(screenshot_path), full_page=False)
+
+        # Scroll down so any loading="lazy" images are fetched and decoded before DOM assertions
+        page.evaluate(
+            """async () => {
+                const imgs = Array.from(document.querySelectorAll('img'));
+                for (const img of imgs) {
+                    img.scrollIntoView({ behavior: 'instant', block: 'center' });
+                    if (!img.complete) {
+                        await new Promise((resolve) => {
+                            img.addEventListener('load', resolve, { once: true });
+                            img.addEventListener('error', resolve, { once: true });
+                            setTimeout(resolve, 4000);
+                        });
+                    }
+                }
+                window.scrollTo(0, 0);
+            }"""
+        )
+
+        metrics = page.evaluate(
+            """() => {
+                const scrollWidth = document.documentElement.scrollWidth;
+                const innerWidth = window.innerWidth;
+                const imgs = Array.from(document.querySelectorAll('img')).map((img) => ({
+                    src: img.getAttribute('src') || '',
+                    complete: img.complete,
+                    naturalWidth: img.naturalWidth,
+                    naturalHeight: img.naturalHeight,
+                }));
+                const brokenImages = imgs.filter((i) => !i.complete || i.naturalWidth <= 0);
+                return {
+                    lang: document.documentElement.lang || '',
+                    scrollWidth,
+                    innerWidth,
+                    horizontalOverflow: scrollWidth > innerWidth,
+                    imageCount: imgs.length,
+                    brokenImages,
+                };
+            }"""
+        )
+
+        passed = (
+            len(console_errors) == 0
+            and len(page_errors) == 0
+            and len(http_errors) == 0
+            and not metrics["horizontalOverflow"]
+            and len(metrics["brokenImages"]) == 0
+        )
+
+        return {
+            "route": route,
+            "viewport": viewport,
+            "screenshot": str(screenshot_path),
+            "passed": passed,
+            "console_errors": console_errors,
+            "page_errors": page_errors,
+            "http_errors": http_errors,
+            "metrics": metrics,
+        }
+    finally:
+        context.close()
+
+
+def run_interactions(browser: Any, base_url: str) -> List[Dict[str, Any]]:
+    results: List[Dict[str, Any]] = []
+    context = browser.new_context(
+        viewport={"width": 1440, "height": 900},
+        device_scale_factor=2,
+    )
+    page = context.new_page()
+
+    try:
+        # Interaction 1: Home EN -> ZH
+        i1: Dict[str, Any] = {"name": "home_en_to_zh", "passed": False}
+        try:
+            page.goto(f"{base_url}/", wait_until="networkidle", timeout=30000)
+            page.locator('[data-testid="lang-switch"]').first.click()
+            page.wait_for_url("**/zh/", timeout=10000)
+            lang_attr = page.evaluate("() => document.documentElement.lang || ''")
+            i1["url"] = page.url
+            i1["lang"] = lang_attr
+            i1["passed"] = page.url.endswith("/zh/") and lang_attr.lower().startswith("zh")
+        except Exception as exc:
+            i1["error"] = str(exc)
+        results.append(i1)
+
+        # Interaction 2: Single-post EN <-> ZH round-trip
+        i2: Dict[str, Any] = {"name": "post_en_zh_roundtrip", "passed": False}
+        try:
+            en_post = "/en/posts/overview-plugin-plus-bot/"
+            zh_post = "/zh/posts/overview-plugin-plus-bot/"
+            page.goto(f"{base_url}{en_post}", wait_until="networkidle", timeout=30000)
+            page.locator('[data-testid="lang-switch"]').first.click()
+            page.wait_for_url(f"**{zh_post}", timeout=10000)
+            zh_url = page.url
+            zh_lang = page.evaluate("() => document.documentElement.lang || ''")
+
+            page.locator('[data-testid="lang-switch"]').first.click()
+            page.wait_for_url(f"**{en_post}", timeout=10000)
+            en_url = page.url
+            en_lang = page.evaluate("() => document.documentElement.lang || ''")
+
+            i2["zh_url"] = zh_url
+            i2["zh_lang"] = zh_lang
+            i2["en_url"] = en_url
+            i2["en_lang"] = en_lang
+            i2["passed"] = (
+                zh_url.endswith(zh_post)
+                and zh_lang.lower().startswith("zh")
+                and en_url.endswith(en_post)
+                and en_lang.lower().startswith("en")
+            )
+        except Exception as exc:
+            i2["error"] = str(exc)
+        results.append(i2)
+
+        # Interaction 3: Lightbox open + Escape close
+        i3: Dict[str, Any] = {"name": "lightbox_open_and_esc_close", "passed": False}
+        try:
+            page.goto(
+                f"{base_url}/en/posts/overview-plugin-plus-bot/",
+                wait_until="networkidle",
+                timeout=30000,
+            )
+            article_img = page.locator(".prose img, article img").first
+            article_img.scroll_into_view_if_needed()
+            article_img.click()
+
+            modal = page.locator('[data-testid="lightbox-modal"]')
+            modal.wait_for(state="visible", timeout=5000)
+            modal_img_ok = page.evaluate(
+                """() => {
+                    const img = document.querySelector('[data-testid="lightbox-modal"] img');
+                    return Boolean(img && img.complete && img.naturalWidth > 0);
+                }"""
+            )
+            page.keyboard.press("Escape")
+            modal.wait_for(state="hidden", timeout=5000)
+            is_hidden_after_esc = not modal.is_visible()
+
+            i3["modal_img_loaded"] = modal_img_ok
+            i3["closed_on_escape"] = is_hidden_after_esc
+            i3["passed"] = bool(modal_img_ok and is_hidden_after_esc)
+        except Exception as exc:
+            i3["error"] = str(exc)
+        results.append(i3)
+
+        # Interaction 4: Code copy button triggers data-copied="true"
+        i4: Dict[str, Any] = {"name": "code_copy_button", "passed": False}
+        try:
+            copy_btn = page.locator('[data-testid="copy-code-btn"]').first
+            copy_btn.scroll_into_view_if_needed()
+            copy_btn.click()
+            page.wait_for_function(
+                """() => {
+                    const btn = document.querySelector('[data-testid="copy-code-btn"]');
+                    return Boolean(btn && btn.getAttribute('data-copied') === 'true');
+                }""",
+                timeout=5000,
+            )
+            copied_attr = copy_btn.get_attribute("data-copied")
+            i4["data_copied"] = copied_attr
+            i4["passed"] = copied_attr == "true"
+        except Exception as exc:
+            i4["error"] = str(exc)
+        results.append(i4)
+    finally:
+        context.close()
+
+    return results
+
+
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    default_blog_dir = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(
+        description="Verify built Astro dist/ with Playwright screenshots and causal DOM assertions."
+    )
+    parser.add_argument(
+        "--dist-dir",
+        default=str(default_blog_dir / "dist"),
+        help="Path to built static dist/ directory.",
+    )
+    parser.add_argument(
+        "--screenshot-dir",
+        default=str(default_blog_dir / ".harness-traces" / "screenshots"),
+        help="Directory to store @2x verification PNG screenshots.",
+    )
+    parser.add_argument(
+        "--report-json",
+        default=str(default_blog_dir / ".harness-traces" / "playwright-report.json"),
+        help="Path to write structured JSON verification report.",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=43291,
+        help="Localhost port for in-process static server (default: 43291).",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = parse_args(argv)
+    dist_dir = Path(args.dist_dir).resolve()
+    screenshot_dir = Path(args.screenshot_dir).resolve()
+    report_path = Path(args.report_json).resolve()
+
+    if not dist_dir.is_dir():
+        print(f"ERROR: dist directory does not exist: {dist_dir}", file=sys.stderr)
+        return 2
+
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        print(f"ERROR: playwright.sync_api is required: {exc}", file=sys.stderr)
+        return 2
+
+    views_spec = (
+        ("/", {"width": 1440, "height": 900}, "home-en-desktop-1440x900-2x.png"),
+        ("/zh/", {"width": 1440, "height": 900}, "home-zh-desktop-1440x900-2x.png"),
+        (
+            "/en/posts/overview-plugin-plus-bot/",
+            {"width": 1440, "height": 900},
+            "post-en-desktop-1440x900-2x.png",
+        ),
+        (
+            "/zh/posts/overview-plugin-plus-bot/",
+            {"width": 390, "height": 844},
+            "post-zh-mobile-390x844-2x.png",
+        ),
+    )
+
+    server, thread, base_url = start_static_server(dist_dir, args.port)
+    try:
+        with sync_playwright() as p:
+            browser = launch_browser(p)
+            try:
+                view_results = [
+                    inspect_view(
+                        browser=browser,
+                        base_url=base_url,
+                        route=route,
+                        viewport=viewport,
+                        screenshot_path=screenshot_dir / filename,
+                    )
+                    for route, viewport, filename in views_spec
+                ]
+                interaction_results = run_interactions(browser, base_url)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+    all_passed = all(v["passed"] for v in view_results) and all(
+        i["passed"] for i in interaction_results
+    )
+    report = {
+        "ok": all_passed,
+        "base_url": base_url,
+        "views": view_results,
+        "interactions": interaction_results,
+    }
+
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    if all_passed:
+        print(
+            f"[PASS] playwright_verify: {len(view_results)} views + "
+            f"{len(interaction_results)} interactions passed -> {report_path}"
+        )
+        return 0
+
+    print(f"[FAIL] playwright_verify: checks failed (see {report_path})", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

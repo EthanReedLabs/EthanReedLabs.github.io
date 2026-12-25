@@ -1,0 +1,59 @@
+---
+import { BRAND_NAME, SITE_META, type Lang } from '../config/site';
+import { getHomeUrl, withBase } from '../lib/posts';
+
+export interface Props {
+  lang: Lang;
+  langSwitchHref: string;
+}
+
+const { lang, langSwitchHref } = Astro.props;
+const meta = SITE_META[lang];
+const homeHref = lang === 'zh' ? getHomeUrl('zh') : getHomeUrl('en', true);
+const rssHref = lang === 'zh' ? withBase('/rss-zh.xml') : withBase('/rss-en.xml');
+---
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="site-brand" href={homeHref}>
+      <span class="site-brand__mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6h16" />
+          <path d="M4 12h11" />
+          <path d="M4 18h16" />
+          <circle cx="19" cy="12" r="2" fill="#B83B2E" stroke="none" />
+        </svg>
+      </span>
+      <span class="site-brand__name">{BRAND_NAME}</span>
+    </a>
+
+    <nav class="site-nav" aria-label="Primary">
+      <a class="site-nav__link site-nav__link--desktop" href={`${homeHref}#series`}>
+        {meta.navSeries}
+      </a>
+      <a class="site-nav__link" href={rssHref}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 11a9 9 0 0 1 9 9" />
+          <path d="M4 4a16 16 0 0 1 16 16" />
+          <circle cx="5" cy="19" r="1" />
+        </svg>
+        <span class="site-nav__rss-text">{meta.navRss}</span>
+      </a>
+      <a
+        class="lang-switch"
+        href={langSwitchHref}
+        data-testid="lang-switch"
+        aria-label={meta.langSwitchAria}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3.6 9h16.8" />
+          <path d="M3.6 15h16.8" />
+          <path d="M12 3a14 14 0 0 1 0 18" />
+          <path d="M12 3a14 14 0 0 0 0 18" />
+        </svg>
+        <span>{meta.langSwitchLabel}</span>
+      </a>
+    </nav>
+  </div>
+</header>

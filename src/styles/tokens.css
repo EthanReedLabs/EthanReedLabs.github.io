@@ -1,0 +1,65 @@
+/* EthanReedLabs Design Tokens — Warm Archival Editorial Paper */
+
+:root {
+  /* Surface Palette */
+  --bg-page: #FAF9F5;
+  --bg-surface: #FDFDFB;
+  --bg-tint: #F3F0E8;
+  --bg-code: #F6F3EC;
+  --bg-backdrop: rgba(28, 25, 23, 0.88);
+
+  /* Ink Palette (WCAG AAA / AA+ verified against #FAF9F5) */
+  --ink-primary: #1C1917;
+  --ink-secondary: #44403C;
+  --ink-muted: #655F58;
+  --ink-on-dark: #FAF9F5;
+
+  /* Brand & Technical Accents */
+  --accent-terracotta: #B83B2E;
+  --accent-terracotta-hover: #962E23;
+  --accent-terracotta-soft: rgba(184, 59, 46, 0.08);
+  --accent-teal: #0F766E;
+  --accent-teal-soft: rgba(15, 118, 110, 0.08);
+
+  /* Borders & Dividers */
+  --border-hairline: #E6E2D8;
+  --border-strong: #D4CEC0;
+
+  /* Offline-First System Typography Stacks */
+  --font-serif: Georgia, "Iowan Old Style", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* 4 / 8px Spacing Rhythm */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* Subtle Editorial Shadows */
+  --shadow-card-hover: 0 6px 20px rgba(28, 25, 23, 0.05);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.35);
+
+  /* Layout Dimensions */
+  --container-max: 1120px;
+  --prose-max: 68ch;
+  --toc-width: 240px;
+  --header-height: 64px;
+
+  /* Motion */
+  --transition-fast: 160ms ease;
+  --transition-base: 220ms ease;
+}

@@ -1,0 +1,95 @@
+---
+import '../styles/tokens.css';
+import '../styles/global.css';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { BRAND_NAME, SITE_META, type Lang } from '../config/site';
+import { toAbsoluteUrl, withBase } from '../lib/posts';
+
+export interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  canonicalPath: string;
+  enAlternatePath?: string;
+  zhAlternatePath?: string;
+  xDefaultPath?: string;
+  langSwitchHref: string;
+  ogType?: 'website' | 'article';
+  ogImage?: string;
+  publishedTime?: Date;
+  updatedTime?: Date;
+  author?: string;
+}
+
+const {
+  lang,
+  title,
+  description,
+  canonicalPath,
+  enAlternatePath,
+  zhAlternatePath,
+  xDefaultPath,
+  langSwitchHref,
+  ogType = 'website',
+  ogImage,
+  publishedTime,
+  updatedTime,
+  author = BRAND_NAME,
+} = Astro.props;
+
+const meta = SITE_META[lang];
+const canonicalUrl = toAbsoluteUrl(canonicalPath, Astro.site);
+const enUrl = enAlternatePath ? toAbsoluteUrl(enAlternatePath, Astro.site) : undefined;
+const zhUrl = zhAlternatePath ? toAbsoluteUrl(zhAlternatePath, Astro.site) : undefined;
+const xDefaultUrl = xDefaultPath ? toAbsoluteUrl(xDefaultPath, Astro.site) : undefined;
+const ogImageUrl = ogImage ? toAbsoluteUrl(ogImage, Astro.site) : undefined;
+const rssEnUrl = toAbsoluteUrl('/rss-en.xml', Astro.site);
+const rssZhUrl = toAbsoluteUrl('/rss-zh.xml', Astro.site);
+const ogLocale = lang === 'zh' ? 'zh_CN' : 'en_US';
+---
+
+<!doctype html>
+<html lang={meta.htmlLang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="author" content={author} />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <link rel="canonical" href={canonicalUrl} />
+    {enUrl && <link rel="alternate" hreflang="en" href={enUrl} />}
+    {zhUrl && <link rel="alternate" hreflang="zh-CN" href={zhUrl} />}
+    {xDefaultUrl && <link rel="alternate" hreflang="x-default" href={xDefaultUrl} />}
+    <link rel="alternate" type="application/rss+xml" title={SITE_META.en.rssTitle} href={rssEnUrl} />
+    <link rel="alternate" type="application/rss+xml" title={SITE_META.zh.rssTitle} href={rssZhUrl} />
+
+    <meta property="og:site_name" content={BRAND_NAME} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:locale" content={ogLocale} />
+    {ogImageUrl && <meta property="og:image" content={ogImageUrl} />}
+    {ogType === 'article' && publishedTime && (
+      <meta property="article:published_time" content={publishedTime.toISOString()} />
+    )}
+    {ogType === 'article' && updatedTime && (
+      <meta property="article:modified_time" content={updatedTime.toISOString()} />
+    )}
+
+    <meta name="twitter:card" content={ogImageUrl ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {ogImageUrl && <meta name="twitter:image" content={ogImageUrl} />}
+  </head>
+  <body>
+    <SiteHeader lang={lang} langSwitchHref={langSwitchHref} />
+    <main>
+      <slot />
+    </main>
+    <SiteFooter lang={lang} />
+  </body>
+</html>

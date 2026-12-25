@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import HomePage from '../../components/HomePage.astro';
+import { SITE_META } from '../../config/site';
+import { getHomeUrl, getPostsByLang } from '../../lib/posts';
+
+const posts = await getPostsByLang('zh');
+const meta = SITE_META.zh;
+---
+
+<BaseLayout
+  lang="zh"
+  title={meta.title}
+  description={meta.description}
+  canonicalPath="/zh/"
+  enAlternatePath="/en/"
+  zhAlternatePath="/zh/"
+  xDefaultPath="/"
+  langSwitchHref={getHomeUrl('en')}
+>
+  <HomePage lang="zh" posts={posts} />
+</BaseLayout>
