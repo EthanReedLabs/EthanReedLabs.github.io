@@ -17,7 +17,7 @@ tags:
 author: "EthanReedLabs"
 readingTimeMinutes: 22
 draft: false
-heroImage: "/images/posts/p02-fig1-fts5-latency-architecture-styleC.png"
+heroImage: "/images/posts/en/p02-fig1-fts5-latency-architecture-styleC.png"
 ---
 
 > **Series Position**: [137 Multi-Agent Production Runs: Replacing Monolithic Prompts with a 3-Plane Write-Isolated Control Plane](/en/posts/overview-plugin-plus-bot/) drew the write-isolation boundaries separating the control, execution, and verification planes. This installment examines the layer closest to active coding: **Sulde**, a single-session sidecar plugin, tracking its hot-path storage architecture and dual-kernel contracts from `v0.1.0` (`2026-05-24`) through `v0.12.1` (`2026-12-02`). Full version-by-version empirical records live in the [Series Overview (Part 1)](/en/posts/overview-plugin-plus-bot/).
@@ -40,7 +40,7 @@ Confronting this mismatch between synchronous user latency and asynchronous comp
 
 Between `v0.11.0` and `v0.12.1`, I adopted Route C and enforced a strict CQRS read/write separation across the entire memory stack. Every heavy I/O and compute workload moved onto an asynchronous cold path composed of conversation-end `Stop` hooks and background scheduled jobs: streaming session log harvesting, credential redaction, pre-tokenization into inverted-index shadow columns, dense vector encoding backed by a persistent cache directory, and entity-graph distillation all run completely off the interactive prompt path. The synchronous hot path retreated to a pure read-only lexical fast path executing inside the hook interpreter process via Python's built-in `sqlite3` C extension, achieving zero child process forks, zero external dictionary loading, and zero neural inference during prompt submission.
 
-![Comparison between synchronous 5-second cold-start timeouts and CQRS in-process 1 ms read-only FTS5 architecture](/images/posts/p02-fig1-fts5-latency-architecture-styleC.png)
+![Comparison between synchronous 5-second cold-start timeouts and CQRS in-process 1 ms read-only FTS5 architecture](/images/posts/en/p02-fig1-fts5-latency-architecture-styleC.png)
 
 ### 1.2 SQLite VFS Zero-Write-Lock Isolation, Calibrated Scoring, and In-Process Execution
 
@@ -147,7 +147,7 @@ Fixing observability collapse requires structural separation in the telemetry sc
 
 Once dual-column auditing stabilized, I built **30-minute window real adoption attribution** across all three hosts, diffing subsequent code changes and assistant outputs against injected records to verify whether recalled guidance actually changed behavior. Production telemetry from `2026-12-01` through `2026-12-23` shows the online effective adoption rate climbing from the `v0.6.1` baseline of **`29.6%`** to a steady **`61.35%` (`773 / 1,260`)**. Breaking down all `773` confirmed adoptions reveals exact code or specification snippet reuse accounting for **`674` hits (`87.19%`)**, core entity-graph overlap contributing **`95` hits (`12.29%`)**, and key answer-token matches contributing **`4` hits (`0.52%`)**. The closed-loop pairing between two-stage absolute calibration on the left and dual-column orthogonal observability on the right is summarized below:
 
-![Within-batch Min-Max relative normalization trap versus two-stage absolute calibration and dual-column orthogonal observability](/images/posts/p02-fig2-minmax-ood-trap-styleC.png)
+![Within-batch Min-Max relative normalization trap versus two-stage absolute calibration and dual-column orthogonal observability](/images/posts/en/p02-fig2-minmax-ood-trap-styleC.png)
 
 ## 3. Bridging Four Syscall-Level Kernel Fractures Between macOS POSIX and Windows Win32/NTFS
 
@@ -161,7 +161,7 @@ The second kernel fracture lay in cross-process file mutual exclusion. An early 
 
 The third fracture hit process launchers and path normalization. Minimal Windows workstations lacking Bash caused Shell launchers to fail during the initial MCP handshake. Rewriting the launcher in pure Python and calling POSIX `os.execve` to replace the process image in place backfired even harder: the Windows MSVCRT compatibility layer cannot overwrite the active process image, so it spawns a detached child process, severs the parent wait chain, corrupts the handle inheritance table, and deterministically triggers **`0xC0000005` (`STATUS_ACCESS_VIOLATION`)** memory access faults. Across `v0.6.4` to `v0.8.6`, I eliminated every Shell launcher repository-wide and standardized on pure Python `subprocess.run` exit-code passthrough. Background schedulers and log harvesters moved onto `pythonw.exe` combined with `CREATE_NO_WINDOW` to eliminate console windows stealing focus, MSYS virtual path drift normalized through `pwd -W || pwd`, and UTF-8 BOM headers under code page `CP65001` were stripped cleanly before parsing MCP frames. The four cross-kernel fractures and their syscall-level mitigations map as follows:
 
-![Four kernel fractures between macOS POSIX and Windows Win32 NTFS and their syscall-level mitigations](/images/posts/p02-fig3-windows-ntfs-pitfalls-styleC.png)
+![Four kernel fractures between macOS POSIX and Windows Win32 NTFS and their syscall-level mitigations](/images/posts/en/p02-fig3-windows-ntfs-pitfalls-styleC.png)
 
 ### 3.2 `cp936` Pipe Cascade Failures, Scope-Aware AST Guards, and a `64 KiB` Streaming State Machine
 

@@ -36,7 +36,7 @@ python -B <ui-ux-pro-max>/scripts/search.py "astro static blog performance" --st
 
 **Warm Editorial Paper + Seamless Whiteboard Figures**
 
-All 15 technical diagrams across the 5-part series use a hand-drawn whiteboard style (Style C) rendered on a `#FDFDFB` canvas. Rather than boxing diagrams into harsh white cards on gray backgrounds, the entire reading surface uses an archival warm-paper ground (`#FAF9F5`) paired with `#FDFDFB` figure frames and `#E6E2D8` hairlines so illustrations feel printed directly onto the page.
+All 30 bilingual technical diagrams (15 ZH under `/images/posts/` and 15 EN under `/images/posts/en/`) across the 5-part series use a hand-drawn whiteboard style (Style C) rendered on a `#FDFDFB` canvas. Rather than boxing diagrams into harsh white cards on gray backgrounds, the entire reading surface uses an archival warm-paper ground (`#FAF9F5`) paired with `#FDFDFB` figure frames and `#E6E2D8` hairlines so illustrations feel printed directly onto the page.
 
 ---
 
@@ -67,13 +67,19 @@ All 15 technical diagrams across the 5-part series use a hand-drawn whiteboard s
 
 ### Layout & Rhythm
 
-- **Spacing Scale**: Strict `4px / 8px` rhythm (`4, 8, 12, 16, 24, 32, 48, 64, 80px`).
-- **Prose Measure**: `66ch` to `70ch` (locked at `68ch` max-width for optimal EN & ZH readability).
-- **Line Height**: `1.72` for English body prose; `1.82` for Chinese body prose (`:lang(zh-CN)`).
+- **Spacing Scale**: Strict `4px / 8px` rhythm (`4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80px`).
+- **Unified Widescreen Container (`--container-max`)**: `min(1360px, 94vw)` shared across header, homepage, article shell, and footer so left alignment stays consistent site-wide (`~1354px` outer / `~1306px` inner at `1440px` desktop; capped at `1360px` on `1680px+` ultrawide screens).
+- **Desktop Article Grid (`> 1080px`)**: `grid-template-columns: minmax(0, 1fr) var(--toc-width)` with `--toc-width: 220px` and `gap: var(--space-10)` (`40px`, stepping down to `32px` at `<= 1240px`). This allocates `~1046px` to `.article-main` at `1440px` desktop (`~1052px` at `1680px+`).
+- **Running Prose Measure (`--prose-max`)**: Locked at `min(100%, 88ch)` left-aligned inside `.article-main` for paragraphs, lists, blockquotes, headings, and rules (`.article-header` up to `920px`), keeping long-form EN & ZH prose comfortable to scan without leaving a jarring void before the sticky right TOC rail.
+- **Full-Width Technical Artifacts**: Data tables (`.table-scroll` / `table`), Shiki code blocks (`.code-block-wrap` / `pre`), Style C whiteboard figures (`.prose-figure` / `img`), and series navigation (`.series-nav`) span `100%` of `.article-main` (`~1046px` at `1440px`).
+- **Desktop Tables & Code Zero-Scroll Policy**:
+  - **Tables**: `font-size: 0.875rem`, `10px 12px` cells, `table-layout: auto`, wrappable headers (`white-space: normal; overflow-wrap: break-word`) so all 3-to-7-column comparison and telemetry tables render with zero horizontal scroll at `1440px` desktop while preserving graceful `.table-scroll` horizontal scroll on narrow/mobile viewports (`<= 768px` sets `min-width: 88px` on `th` to prevent column squishing).
+  - **Code Blocks**: `font-size: 0.8125rem`, `14px 18px` padding, `tab-size: 4`, fitting ~140 monospace characters per line natively at `1440px`, with `white-space: pre-wrap; word-break: normal; overflow-wrap: break-word` enabled on desktop (`>= 1081px`) so occasional 145–171 char Python lines wrap cleanly at word boundaries (`scrollWidth <= clientWidth`), while narrow/mobile viewports (`<= 1080px`) keep `white-space: pre; overflow-x: auto`.
+- **Line Height**: `1.75` for English body prose (`.prose`, `1.0625rem`); `1.84` for Chinese body prose (`html[lang^="zh"] .prose`, `1.03125rem`).
 - **Responsive Breakpoints**:
-  - Mobile: `390px` (single column, collapsible `<details>` TOC, horizontally scrollable tables & code blocks, zero page-level overflow).
-  - Tablet: `768px` (relaxed gutters, two-column metadata).
-  - Desktop: `1120px`–`1440px` (centered `1120px` container, `68ch` prose column + sticky `240px` right TOC rail).
+  - Mobile (`390px`): single column (`16px` inline gutter), collapsible `<details>` TOC, horizontally scrollable tables & code blocks inside local wrappers, zero page-level overflow.
+  - Tablet (`768px`–`1080px`): single-column article flow with collapsible TOC and full-width figures/tables.
+  - Desktop (`1280px`–`1680px+`): `min(1360px, 94vw)` widescreen shell with `minmax(0, 1fr)` technical canvas + sticky `220px` right TOC rail; homepage cards expand Style C thumbnail previews to `clamp(320px, 34%, 440px)` alongside `66ch`-capped summaries.
 
 ---
 

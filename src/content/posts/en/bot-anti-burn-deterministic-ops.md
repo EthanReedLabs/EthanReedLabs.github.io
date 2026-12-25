@@ -17,7 +17,7 @@ tags:
 author: "EthanReedLabs"
 readingTimeMinutes: 19
 draft: false
-heroImage: "/images/posts/p05-fig1-antiburn-defense-pipeline-styleC.png"
+heroImage: "/images/posts/en/p05-fig1-antiburn-defense-pipeline-styleC.png"
 ---
 
 > **Empirical Baseline**: This closing installment builds directly on [Part 4 (`74`-line `SOUL.md` microkernel, single-writer `.harness/` dual locks, and `Gate 2` blind red-team audits)](/en/posts/bot-soul-microkernel-architecture/), documenting the deterministic anti-burn pipeline and session lifecycle economics that emerged as my multi-repo control plane moved from `Gen 3` to `Gen 4` unattended 24/7 operation. Full cross-part definitions and raw version metrics live in the [Series Overview (Part 1)](/en/posts/overview-plugin-plus-bot/).
@@ -42,7 +42,7 @@ To break lockstep oscillation physically, I promoted backoff state into a **cros
 
 Two execution-plane loss caps close the remaining burn paths alongside the shared circuit breaker. First, a hard **`Fail-2` two-strike stop-loss** governs every check and streaming channel: two consecutive failures or stream disconnects halt execution immediately, flush diagnostic state to disk, and release the lease lock. Across all `N = 137` production runs recorded in `.harness/telemetry.tsv`, intra-task rework peaked strictly at `2` retries with **`0` breaches** of the `Fail-2` cap. Second, test and build output redirects unconditionally into local log files, and the model inspects at most the trailing **`<= 50` lines** through a bounded tail reader, cutting off the path where multi-thousand-line stack traces flood context windows.
 
-![From an 84.64M retry storm to the Gen 4 four-stage deterministic anti-burn pipeline](/images/posts/p05-fig1-antiburn-defense-pipeline-styleC.png)
+![From an 84.64M retry storm to the Gen 4 four-stage deterministic anti-burn pipeline](/images/posts/en/p05-fig1-antiburn-defense-pipeline-styleC.png)
 
 ---
 
@@ -159,7 +159,7 @@ Another large drain of uncached tokens surfaced inside the execution plane's str
 
 Long-horizon cache economics also require subtracting features whose measured net return is negative. During `Gen 3`, I configured the coordinator to redraw a rich Markdown progress dashboard at the end of every reply so I could scan multi-repo status inline. Two weeks of ledger accounting confirmed that the net return was strictly negative: every reply spent hundreds of high-priced output tokens rendering the table, and every historical snapshot remained cemented inside the conversation prefix thereafter, inflating subsequent input token counts and driving the coordinator into the `180K` rotation threshold far sooner. In `Gen 4`, I **removed the in-chat Markdown status dashboard entirely**, returning live progress visibility to the host client's built-in **`0`-token native views**.
 
-![180K/260K four-state draining hot-swap, issue #78814 dangling card pointer, and 66KB streaming disconnect mitigation](/images/posts/p05-fig2-watermark-rotation-and-card-trap-styleC.png)
+![180K/260K four-state draining hot-swap, issue #78814 dangling card pointer, and 66KB streaming disconnect mitigation](/images/posts/en/p05-fig2-watermark-rotation-and-card-trap-styleC.png)
 
 Combining the four-state draining watermark evaluator with the `O(1)` bounded log tail reader from Section 1 yields a second self-contained stdlib-only module with zero external dependencies. Placing both runtime guards behind strict argument validation ensures that misconfigured thresholds or hostile file types fail safely inside automated cron and worker loops. The **`57`-line** hardened code slice below screens inverted watermarks and boolean arguments, verifies via `lstat` that the log target is a regular file before opening it (avoiding FIFOs, sockets, or device nodes that could hang a probe indefinitely), seeks backward by at most `max_bytes` from EOF for constant memory footprint, and decodes tails cleanly across multi-byte UTF-8 boundaries:
 
@@ -240,7 +240,7 @@ Looking back across all five parts of this engineering series, every seemingly s
 
 Rolling out the entire stack on day one invites unnecessary operational friction; adopting it across three progressive stages ordered by side-effect risk and validated against real telemetry holds up far better. On **Day 1 (zero-invasion stop-bleed baseline)**, lock down individual session habits first: freeze active-session tool schemas and model bindings, place script checks and streaming retries under a `Fail-2` stop-loss, redirect command output to local logs with bounded `<= 50`-line tail reads, and enforce `<= 120`-line read slices alongside serial single-file small-chunk writes on the execution plane. By **Week 1 (multi-repo isolation skeleton)**, trim resident instructions down to a `< 100`-line microkernel (such as the `74`-line `SOUL.md`), centralize ledgers and deterministic gates inside single-writer `.harness/` files, and route pre-merge checks through clean zero-history blind audits. By **Month 1 (zero-token ops and subtraction)**, gate every periodic job behind `--precheck` and `[300s, 21600s]` shared backoff, activate dual-axis sentinels and `180K/260K` draining hot-swaps (paired immediately with fresh card creation and old-card closure), and prune negative-ROI visual ornaments and stale rules using `telemetry.tsv`.
 
-![Three-stage progressive rollout roadmap across the five-part engineering architecture (Day 1, Week 1, Month 1)](/images/posts/p05-fig3-five-part-adoption-checklist-styleC.png)
+![Three-stage progressive rollout roadmap across the five-part engineering architecture (Day 1, Week 1, Month 1)](/images/posts/en/p05-fig3-five-part-adoption-checklist-styleC.png)
 
 ### 4.2 Three Physical Boundaries of Unattended Operations and Series Closing
 

@@ -6,6 +6,7 @@ import sys
 sys.dont_write_bytecode = True
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -64,6 +65,7 @@ EXPECTED_STYLE_C_IMAGES: Tuple[str, ...] = (
     "p05-fig2-watermark-rotation-and-card-trap-styleC.png",
     "p05-fig3-five-part-adoption-checklist-styleC.png",
 )
+EXPECTED_STYLE_C_IMAGE_SET = frozenset(EXPECTED_STYLE_C_IMAGES)
 
 # Dynamically build sensitive tokens so this scanner never triggers on its own source.
 _FORBIDDEN_INTERNAL_TOKENS = (
@@ -129,7 +131,7 @@ _HYGIENE_RE = re.compile(r"(?<![A-Za-z0-9_])(?:" + "|".join(re.escape(t) for t i
 _MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 _MD_POST_LINK_RE = re.compile(r"\]\(/(en|zh)/posts/([a-z0-9-]+)/?(?:#[^)\s]*)?\)")
 _MD_REL_MD_LINK_RE = re.compile(r"\]\((?!https?://)([^)\s]+\.md(?:#[^)\s]*)?)\)")
-_HTML_IMG_POST_RE = re.compile(r"""(/images/posts/[A-Za-z0-9._-]+\.png)""")
+_HTML_IMG_POST_RE = re.compile(r"""(/images/posts/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.png)""")
 _GOOGLE_FONTS_HOST = ".".join(("fonts", "googleapis", "com"))
 _GOOGLE_STATIC_HOST = ".".join(("fonts", "gstatic", "com"))
 
@@ -318,6 +320,30 @@ def validate_png_file(path: Path) -> Optional[str]:
     return None
 
 
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def validate_bilingual_image_ref(img_ref: str, lang: str) -> Optional[str]:
+    if lang == "en":
+        prefix = "/images/posts/en/"
+        if not img_ref.startswith(prefix):
+            return f"EN reference must start with '{prefix}', got '{img_ref}'"
+        basename = img_ref[len(prefix) :]
+        if "/" in basename or basename not in EXPECTED_STYLE_C_IMAGE_SET:
+            return f"EN reference basename '{basename}' is not in expected Style C set"
+        return None
+    if lang == "zh":
+        prefix = "/images/posts/"
+        if not img_ref.startswith(prefix) or img_ref.startswith("/images/posts/en/"):
+            return f"ZH reference must be under '{prefix}' (not '/images/posts/en/'), got '{img_ref}'"
+        basename = img_ref[len(prefix) :]
+        if "/" in basename or basename not in EXPECTED_STYLE_C_IMAGE_SET:
+            return f"ZH reference basename '{basename}' is not in expected Style C set"
+        return None
+    return f"unsupported lang '{lang}'"
+
+
 def scan_content(blog_dir: Path) -> Tuple[List[str], Dict[str, Set[str]]]:
     violations: List[str] = []
     posts_root = blog_dir / "src" / "content" / "posts"
@@ -376,14 +402,30 @@ def scan_content(blog_dir: Path) -> Tuple[List[str], Dict[str, Set[str]]]:
         if tkey not in non_draft_keys["zh"]:
             violations.append(f"content[bilingual-asymmetry] missing ZH pair for '{tkey}'")
 
-    # Image existence + internal link resolution + zero unrewritten .md links
+    # All 30 Style C PNGs (15 ZH + 15 EN) must exist and be valid PNGs in public/
     public_dir = blog_dir / "public"
-    for md_file, _lang, fm, body in parsed_posts:
+    for img_name in EXPECTED_STYLE_C_IMAGES:
+        zh_err = validate_png_file(public_dir / "images" / "posts" / img_name)
+        if zh_err:
+            violations.append(
+                f"content[public-image-invalid] public/images/posts/{img_name}: {zh_err}"
+            )
+        en_err = validate_png_file(public_dir / "images" / "posts" / "en" / img_name)
+        if en_err:
+            violations.append(
+                f"content[public-image-invalid] public/images/posts/en/{img_name}: {en_err}"
+            )
+
+    # Bilingual image separation + existence + internal link resolution + zero unrewritten .md links
+    for md_file, lang, fm, body in parsed_posts:
         rel = md_file.relative_to(blog_dir).as_posix()
         hero = fm.get("heroImage")
-        if isinstance(hero, str) and hero:
-            if not hero.startswith("/images/posts/"):
-                violations.append(f"content[hero-path] {rel}: invalid heroImage '{hero}'")
+        if not isinstance(hero, str) or not hero:
+            violations.append(f"content[hero-missing] {rel}: missing heroImage")
+        else:
+            sep_err = validate_bilingual_image_ref(hero, lang)
+            if sep_err:
+                violations.append(f"content[hero-path] {rel}: {sep_err}")
             else:
                 err = validate_png_file(public_dir / hero.lstrip("/"))
                 if err:
@@ -393,8 +435,9 @@ def scan_content(blog_dir: Path) -> Tuple[List[str], Dict[str, Set[str]]]:
             img_href = img_match.group(1)
             if img_href.startswith(("http://", "https://")):
                 continue
-            if not img_href.startswith("/images/posts/"):
-                violations.append(f"content[image-path] {rel}: non-normalized image '{img_href}'")
+            sep_err = validate_bilingual_image_ref(img_href, lang)
+            if sep_err:
+                violations.append(f"content[image-path] {rel}: {sep_err}")
                 continue
             err = validate_png_file(public_dir / img_href.lstrip("/"))
             if err:
@@ -487,10 +530,14 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
             violations.append(f"dist[missing-or-empty] {rel}")
 
     for img_name in EXPECTED_STYLE_C_IMAGES:
-        img_path = dist_dir / "images" / "posts" / img_name
-        err = validate_png_file(img_path)
-        if err:
-            violations.append(f"dist[image-invalid] dist/images/posts/{img_name}: {err}")
+        zh_img_path = dist_dir / "images" / "posts" / img_name
+        zh_err = validate_png_file(zh_img_path)
+        if zh_err:
+            violations.append(f"dist[image-invalid] dist/images/posts/{img_name}: {zh_err}")
+        en_img_path = dist_dir / "images" / "posts" / "en" / img_name
+        en_err = validate_png_file(en_img_path)
+        if en_err:
+            violations.append(f"dist[image-invalid] dist/images/posts/en/{img_name}: {en_err}")
 
     for html_path in sorted(dist_dir.rglob("*.html")):
         rel = html_path.relative_to(blog_dir).as_posix()
@@ -501,11 +548,80 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
             violations.append(f"dist[missing-canonical] {rel}")
         if "hreflang=" not in html:
             violations.append(f"dist[missing-hreflang] {rel}")
-        for img_ref in set(_HTML_IMG_POST_RE.findall(html)):
+
+        page_lang: Optional[str] = None
+        if rel in ("dist/index.html", "dist/en/index.html") or rel.startswith("dist/en/posts/"):
+            page_lang = "en"
+        elif rel == "dist/zh/index.html" or rel.startswith("dist/zh/posts/"):
+            page_lang = "zh"
+
+        for img_ref in sorted(set(_HTML_IMG_POST_RE.findall(html))):
             target_img = dist_dir / img_ref.lstrip("/")
             err = validate_png_file(target_img)
             if err:
                 violations.append(f"dist[broken-html-image] {rel} -> {img_ref} ({err})")
+            if page_lang is not None:
+                sep_err = validate_bilingual_image_ref(img_ref, page_lang)
+                if sep_err:
+                    violations.append(f"dist[{page_lang}-image-leak] {rel} -> {sep_err}")
+
+    return violations
+
+
+def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> List[str]:
+    violations: List[str] = []
+    if not source_dir.is_dir():
+        return [f"source[missing-dir] source directory does not exist: {source_dir.name}"]
+
+    src_zh_dir = source_dir / "assets" / "v24"
+    src_en_dir = src_zh_dir / "en"
+    if not src_zh_dir.is_dir():
+        violations.append("source[missing-dir] missing assets/v24 in source directory")
+    if not src_en_dir.is_dir():
+        violations.append("source[missing-dir] missing assets/v24/en in source directory")
+    if violations:
+        return violations
+
+    targets: List[Tuple[str, Path, Path]] = [
+        (
+            "public",
+            blog_dir / "public" / "images" / "posts",
+            blog_dir / "public" / "images" / "posts" / "en",
+        )
+    ]
+    if check_dist:
+        targets.append(
+            (
+                "dist",
+                blog_dir / "dist" / "images" / "posts",
+                blog_dir / "dist" / "images" / "posts" / "en",
+            )
+        )
+
+    for img_name in EXPECTED_STYLE_C_IMAGES:
+        for lang_label, src_path in (
+            ("zh", src_zh_dir / img_name),
+            ("en", src_en_dir / img_name),
+        ):
+            src_err = validate_png_file(src_path)
+            if src_err:
+                violations.append(f"source[invalid-png] {lang_label}/{img_name}: {src_err}")
+                continue
+            src_digest = sha256_file(src_path)
+            for scope_name, zh_dir, en_dir in targets:
+                dest_path = (zh_dir if lang_label == "zh" else en_dir) / img_name
+                dest_err = validate_png_file(dest_path)
+                if dest_err:
+                    violations.append(
+                        f"source[dest-invalid] {scope_name}/{lang_label}/{img_name}: {dest_err}"
+                    )
+                    continue
+                dest_digest = sha256_file(dest_path)
+                if dest_digest != src_digest:
+                    violations.append(
+                        f"source[sha256-mismatch] {scope_name}/{lang_label}/{img_name}: "
+                        f"dest={dest_digest[:12]} != src={src_digest[:12]}"
+                    )
 
     return violations
 
@@ -513,12 +629,17 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     default_blog_dir = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
-        description="Run redaction, content symmetry, hygiene, and optional dist verification gates."
+        description="Run redaction, content symmetry, hygiene, source parity, and optional dist verification gates."
     )
     parser.add_argument(
         "--blog-dir",
         default=str(default_blog_dir),
         help="Target blog repository root.",
+    )
+    parser.add_argument(
+        "--source-dir",
+        default=os.environ.get("SULDE_DOCS_DIR", ""),
+        help="Optional SuldeDocuments directory to verify SHA-256 parity for all 30 bilingual PNGs.",
     )
     parser.add_argument(
         "--check-dist",
@@ -536,22 +657,32 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv)
     blog_dir = Path(args.blog_dir).resolve()
+    source_dir = Path(args.source_dir).resolve() if args.source_dir else None
 
     redaction_issues = scan_redaction(blog_dir)
     content_issues, slugs_by_lang = scan_content(blog_dir)
     hygiene_issues = scan_hygiene(blog_dir)
     dist_issues = scan_dist(blog_dir, slugs_by_lang) if args.check_dist else []
+    source_issues = (
+        scan_source_parity(blog_dir, source_dir, args.check_dist)
+        if source_dir is not None
+        else []
+    )
 
-    all_issues = redaction_issues + content_issues + hygiene_issues + dist_issues
+    all_issues = (
+        redaction_issues + content_issues + hygiene_issues + dist_issues + source_issues
+    )
     report = {
         "ok": len(all_issues) == 0,
         "posts": {lang: len(slugs) for lang, slugs in slugs_by_lang.items()},
         "checked_dist": args.check_dist,
+        "checked_source_parity": source_dir is not None,
         "counts": {
             "redaction": len(redaction_issues),
             "content": len(content_issues),
             "hygiene": len(hygiene_issues),
             "dist": len(dist_issues),
+            "source_parity": len(source_issues),
             "total": len(all_issues),
         },
         "violations": all_issues,
@@ -564,7 +695,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(
                 f"[PASS] verify_blog: 0 violations "
                 f"(posts EN={report['posts']['en']} ZH={report['posts']['zh']}, "
-                f"check_dist={args.check_dist})"
+                f"check_dist={args.check_dist}, "
+                f"source_parity={report['checked_source_parity']})"
             )
         else:
             print(f"[FAIL] verify_blog: {len(all_issues)} violation(s)", file=sys.stderr)

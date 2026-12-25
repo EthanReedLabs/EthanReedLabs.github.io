@@ -28,10 +28,15 @@
 
 .article-grid {
   display: grid;
-  grid-template-columns: minmax(0, var(--prose-max)) var(--toc-width);
-  justify-content: center;
+  grid-template-columns: minmax(0, 1fr) var(--toc-width);
   align-items: start;
-  gap: var(--space-12);
+  gap: var(--space-10);
+}
+
+@media (max-width: 1240px) {
+  .article-grid {
+    gap: var(--space-8);
+  }
 }
 
 .article-main {
@@ -41,6 +46,7 @@
 
 /* Article Header */
 .article-header {
+  max-width: min(100%, 920px);
   padding-bottom: var(--space-6);
   margin-bottom: var(--space-6);
   border-bottom: 1px solid var(--border-hairline);
@@ -81,6 +87,7 @@
 
 .article-subtitle {
   margin: 0 0 var(--space-5);
+  max-width: min(100%, var(--prose-max));
   font-size: 1.0625rem;
   line-height: 1.65;
   color: var(--ink-secondary);
@@ -229,7 +236,7 @@
 
 @media (max-width: 1080px) {
   .article-grid {
-    grid-template-columns: minmax(0, var(--prose-max));
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
 
@@ -258,6 +265,33 @@ html[lang^="zh"] .prose {
 
 .prose > *:first-child {
   margin-top: 0;
+}
+
+/* Comfortable reading measure for running prose; technical blocks span full main column */
+.prose > p,
+.prose > ul,
+.prose > ol,
+.prose > blockquote,
+.prose > h2,
+.prose > h3,
+.prose > h4,
+.prose > hr {
+  max-width: min(100%, var(--prose-max));
+}
+
+.prose > p:has(> img:only-child) {
+  max-width: 100%;
+}
+
+.prose > .code-block-wrap,
+.prose > pre,
+.prose > .table-scroll,
+.prose > table,
+.prose > .prose-figure,
+.prose > img,
+.series-nav {
+  width: 100%;
+  max-width: 100%;
 }
 
 .prose h2,
@@ -344,6 +378,11 @@ html[lang^="zh"] .prose {
   overflow-wrap: anywhere;
 }
 
+.prose th code,
+.prose td code {
+  overflow-wrap: break-word;
+}
+
 /* Code Blocks + One-Click Copy Chrome */
 .code-block-wrap {
   margin: var(--space-6) 0;
@@ -403,16 +442,26 @@ html[lang^="zh"] .prose {
 
 .prose pre {
   margin: var(--space-6) 0;
-  padding: var(--space-4) var(--space-5);
+  padding: 14px 18px;
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
   background-color: var(--bg-surface) !important;
   overflow-x: auto;
   max-width: 100%;
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   line-height: 1.62;
+  tab-size: 4;
   -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 1081px) {
+  .prose pre,
+  .prose pre code {
+    white-space: pre-wrap;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
 }
 
 .code-block-wrap pre {
@@ -430,7 +479,7 @@ html[lang^="zh"] .prose {
   color: inherit;
 }
 
-/* Tables (Mobile-safe horizontal scroll) */
+/* Tables (Desktop zero-scroll full-width + mobile-safe horizontal scroll) */
 .table-scroll {
   width: 100%;
   max-width: 100%;
@@ -444,8 +493,9 @@ html[lang^="zh"] .prose {
 
 .prose table {
   width: 100%;
+  table-layout: auto;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.55;
   margin: var(--space-6) 0;
   background-color: var(--bg-surface);
@@ -457,26 +507,39 @@ html[lang^="zh"] .prose {
 .table-scroll table {
   margin: 0;
   display: table;
-  min-width: 100%;
+  width: 100%;
 }
 
 .prose th,
 .prose td {
-  padding: 10px 14px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--border-hairline);
   text-align: left;
   vertical-align: top;
+  overflow-wrap: break-word;
 }
 
 .prose th {
   background-color: var(--bg-tint);
   font-weight: 600;
   color: var(--ink-primary);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .prose tr:last-child td {
   border-bottom: 0;
+}
+
+@media (max-width: 768px) {
+  .prose th,
+  .prose td {
+    padding: 8px 10px;
+  }
+
+  .prose th {
+    min-width: 88px;
+  }
 }
 
 /* Style C Whiteboard Diagrams & Figure Frames */

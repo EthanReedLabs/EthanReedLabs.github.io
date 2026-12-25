@@ -28,11 +28,22 @@ class SeriesPart:
     slug: str
     pub_date: str
     series_order: int
-    hero_image: str
+    hero_image_name: str
     en_source: str
     zh_source: str
     tags_en: Tuple[str, ...]
     tags_zh: Tuple[str, ...]
+
+    def hero_image_for(self, lang: str) -> str:
+        if self.hero_image_name not in WHITELIST_IMAGE_SET:
+            raise ValueError(
+                f"{self.slug}: hero image '{self.hero_image_name}' is not in the Style C whitelist"
+            )
+        if lang == "en":
+            return f"/images/posts/en/{self.hero_image_name}"
+        if lang == "zh":
+            return f"/images/posts/{self.hero_image_name}"
+        raise ValueError(f"Unsupported language for hero image: {lang!r}")
 
 
 SERIES_NAME = {
@@ -48,7 +59,7 @@ WHITELIST_PARTS: Tuple[SeriesPart, ...] = (
         slug="overview-plugin-plus-bot",
         pub_date="2026-12-20",
         series_order=1,
-        hero_image="/images/posts/p01-fig1-before-after-3plane-styleC.png",
+        hero_image_name="p01-fig1-before-after-3plane-styleC.png",
         en_source="01-en-overview-plugin-plus-bot.md",
         zh_source="01-zh-overview-plugin-plus-bot.md",
         tags_en=("multi-agent", "control-plane", "kv-cache", "architecture", "sulde"),
@@ -59,7 +70,7 @@ WHITELIST_PARTS: Tuple[SeriesPart, ...] = (
         slug="sulde-evolution-v01-to-v12",
         pub_date="2026-12-21",
         series_order=2,
-        hero_image="/images/posts/p02-fig1-fts5-latency-architecture-styleC.png",
+        hero_image_name="p02-fig1-fts5-latency-architecture-styleC.png",
         en_source="02-en-sulde-evolution-v01-to-v12.md",
         zh_source="02-zh-sulde-evolution-v01-to-v12.md",
         tags_en=("sulde", "sqlite-fts5", "windows-ntfs", "posix", "performance"),
@@ -70,7 +81,7 @@ WHITELIST_PARTS: Tuple[SeriesPart, ...] = (
         slug="sulde-evolution-v13-governance",
         pub_date="2026-12-22",
         series_order=3,
-        hero_image="/images/posts/p03-fig1-v13-governance-layers-styleC.png",
+        hero_image_name="p03-fig1-v13-governance-layers-styleC.png",
         en_source="03-en-sulde-evolution-v13-governance.md",
         zh_source="03-zh-sulde-evolution-v13-governance.md",
         tags_en=("sulde", "governance", "shadow-telemetry", "pareto-gate", "security"),
@@ -81,7 +92,7 @@ WHITELIST_PARTS: Tuple[SeriesPart, ...] = (
         slug="bot-soul-microkernel-architecture",
         pub_date="2026-12-23",
         series_order=4,
-        hero_image="/images/posts/p04-fig1-soul-microkernel-role-matrix-styleC.png",
+        hero_image_name="p04-fig1-soul-microkernel-role-matrix-styleC.png",
         en_source="04-en-bot-soul-microkernel-architecture.md",
         zh_source="04-zh-bot-soul-microkernel-architecture.md",
         tags_en=("microkernel", "control-plane", "file-locking", "blind-audit", "telemetry"),
@@ -92,7 +103,7 @@ WHITELIST_PARTS: Tuple[SeriesPart, ...] = (
         slug="bot-anti-burn-deterministic-ops",
         pub_date="2026-12-24",
         series_order=5,
-        hero_image="/images/posts/p05-fig1-antiburn-defense-pipeline-styleC.png",
+        hero_image_name="p05-fig1-antiburn-defense-pipeline-styleC.png",
         en_source="05-en-bot-anti-burn-deterministic-ops.md",
         zh_source="05-zh-bot-anti-burn-deterministic-ops.md",
         tags_en=("anti-burn", "deterministic-ops", "backoff", "session-lifecycle", "observability"),
@@ -129,7 +140,8 @@ _SUBTITLE_EN_RE = re.compile(r"^>\s*\*\*Subtitle\*\*\s*:\s*(.+)$")
 _SUBTITLE_ZH_RE = re.compile(r"^>\s*\*\*副标题\*\*\s*[：:]\s*(.+)$")
 _CJK_CHAR_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 _LATIN_WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['._-][A-Za-z0-9]+)*")
-_IMAGE_REF_RE = re.compile(r"(!\[[^\]]*\]\()assets/v24/([^)\s]+\.png)(\))")
+_IMAGE_REF_RE = re.compile(r"(!\[[^\]]*\]\()assets/v24/((?:en/)?[^)\s]+\.png)(\))")
+_POST_IMG_CHECK_RE = re.compile(r"!\[[^\]]*\]\((/images/posts/[^)\s]+)\)")
 _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+\.md(?:#[^)\s]*)?)\)")
 
 
@@ -172,16 +184,54 @@ def compute_reading_time(body: str, lang: str) -> int:
 
 
 def rewrite_links_and_images(body: str, lang: str, source_name: str) -> str:
-    # 1. Rewrite whitelisted v24 image links to /images/posts/<name>.png
+    # 1. Rewrite whitelisted v24 image links with strict EN/ZH directory separation
     def _replace_img(match: re.Match) -> str:
-        prefix, filename, suffix = match.group(1), match.group(2), match.group(3)
-        if filename not in WHITELIST_IMAGE_SET:
-            raise ValueError(
-                f"{source_name}: image '{filename}' is not in the explicit Style C whitelist"
-            )
-        return f"{prefix}/images/posts/{filename}{suffix}"
+        prefix, rel_path, suffix = match.group(1), match.group(2), match.group(3)
+        if lang == "en":
+            if not rel_path.startswith("en/"):
+                raise ValueError(
+                    f"{source_name}: EN article references non-EN image 'assets/v24/{rel_path}' "
+                    f"(expected 'assets/v24/en/<filename>')"
+                )
+            filename = rel_path[len("en/") :]
+            if "/" in filename or filename not in WHITELIST_IMAGE_SET:
+                raise ValueError(
+                    f"{source_name}: EN image '{filename}' is not in the explicit Style C whitelist"
+                )
+            return f"{prefix}/images/posts/en/{filename}{suffix}"
+
+        if lang == "zh":
+            if rel_path.startswith("en/") or "/en/" in rel_path or "/" in rel_path:
+                raise ValueError(
+                    f"{source_name}: ZH article references EN or nested image 'assets/v24/{rel_path}' "
+                    f"(expected 'assets/v24/<filename>')"
+                )
+            filename = rel_path
+            if filename not in WHITELIST_IMAGE_SET:
+                raise ValueError(
+                    f"{source_name}: ZH image '{filename}' is not in the explicit Style C whitelist"
+                )
+            return f"{prefix}/images/posts/{filename}{suffix}"
+
+        raise ValueError(f"{source_name}: unsupported language '{lang}'")
 
     updated = _IMAGE_REF_RE.sub(_replace_img, body)
+
+    if "assets/v24/" in updated:
+        raise ValueError(
+            f"{source_name}: unrewritten 'assets/v24/' reference remains after image rewrite"
+        )
+
+    for img_match in _POST_IMG_CHECK_RE.finditer(updated):
+        img_href = img_match.group(1)
+        if lang == "en" and not img_href.startswith("/images/posts/en/"):
+            raise ValueError(
+                f"{source_name}: EN article contains non-EN image path '{img_href}'"
+            )
+        if lang == "zh" and img_href.startswith("/images/posts/en/"):
+            raise ValueError(
+                f"{source_name}: ZH article contains EN image path '{img_href}'"
+            )
 
     # 2. Rewrite markdown links pointing to internal drafts or whitelisted articles
     overview_url = f"/{lang}/posts/overview-plugin-plus-bot/"
@@ -339,7 +389,7 @@ def transform_article(raw_text: str, part: SeriesPart, lang: str, source_name: s
         series_order=part.series_order,
         tags=part.tags_en if lang == "en" else part.tags_zh,
         reading_time_minutes=reading_time,
-        hero_image=part.hero_image,
+        hero_image=part.hero_image_for(lang),
     )
 
     return f"{frontmatter}\n\n{body_text}"
@@ -362,29 +412,50 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
         return 2
 
     v24_dir = source_dir / "assets" / "v24"
+    v24_en_dir = v24_dir / "en"
     if not v24_dir.is_dir():
         print(f"ERROR: missing assets/v24 directory in source: {v24_dir}", file=sys.stderr)
         return 2
+    if not v24_en_dir.is_dir():
+        print(f"ERROR: missing assets/v24/en directory in source: {v24_en_dir}", file=sys.stderr)
+        return 2
 
-    images_out_dir = blog_dir / "public" / "images" / "posts"
+    images_zh_out_dir = blog_dir / "public" / "images" / "posts"
+    images_en_out_dir = images_zh_out_dir / "en"
     posts_out_dir = blog_dir / "src" / "content" / "posts"
 
-    img_written = 0
-    img_unchanged = 0
+    zh_img_written = 0
+    zh_img_unchanged = 0
+    en_img_written = 0
+    en_img_unchanged = 0
     for filename in WHITELIST_IMAGES:
-        src_img = v24_dir / filename
-        if not src_img.is_file():
-            print(f"ERROR: missing whitelisted image: {src_img}", file=sys.stderr)
+        src_zh_img = v24_dir / filename
+        if not src_zh_img.is_file():
+            print(f"ERROR: missing whitelisted ZH image: {src_zh_img}", file=sys.stderr)
             return 2
-        payload = src_img.read_bytes()
-        if not payload.startswith(PNG_MAGIC):
-            print(f"ERROR: invalid PNG magic bytes: {src_img}", file=sys.stderr)
+        zh_payload = src_zh_img.read_bytes()
+        if not zh_payload.startswith(PNG_MAGIC):
+            print(f"ERROR: invalid PNG magic bytes (ZH): {src_zh_img}", file=sys.stderr)
             return 2
-        status = write_bytes_idempotent(images_out_dir / filename, payload, dry_run)
+        status = write_bytes_idempotent(images_zh_out_dir / filename, zh_payload, dry_run)
         if status == "written":
-            img_written += 1
+            zh_img_written += 1
         else:
-            img_unchanged += 1
+            zh_img_unchanged += 1
+
+        src_en_img = v24_en_dir / filename
+        if not src_en_img.is_file():
+            print(f"ERROR: missing whitelisted EN image: {src_en_img}", file=sys.stderr)
+            return 2
+        en_payload = src_en_img.read_bytes()
+        if not en_payload.startswith(PNG_MAGIC):
+            print(f"ERROR: invalid PNG magic bytes (EN): {src_en_img}", file=sys.stderr)
+            return 2
+        status = write_bytes_idempotent(images_en_out_dir / filename, en_payload, dry_run)
+        if status == "written":
+            en_img_written += 1
+        else:
+            en_img_unchanged += 1
 
     post_written = 0
     post_unchanged = 0
@@ -404,11 +475,14 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
                 post_unchanged += 1
 
     mode_label = "DRY-RUN" if dry_run else "SYNC"
+    zh_total = len(WHITELIST_IMAGES)
+    en_total = len(WHITELIST_IMAGES)
     print(
         f"[{mode_label}] posts: {post_written} written, {post_unchanged} unchanged "
         f"(total {len(WHITELIST_PARTS) * 2}); "
-        f"images: {img_written} written, {img_unchanged} unchanged "
-        f"(total {len(WHITELIST_IMAGES)})"
+        f"images: zh={zh_img_written} written/{zh_img_unchanged} unchanged ({zh_total}), "
+        f"en={en_img_written} written/{en_img_unchanged} unchanged ({en_total}), "
+        f"total={zh_total + en_total}"
     )
     return 0
 
