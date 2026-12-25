@@ -52,10 +52,10 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     mastheadTitle: 'Deterministic Systems for Autonomous Agents',
     mastheadIntro:
       'Long-form architecture notes, whiteboard diagrams, and field-tested engineering patterns for running AI coding plugins and operational bots in production.',
-    seriesKicker: 'FEATURED 6-PART SERIES',
+    seriesKicker: 'FEATURED 7-PART SERIES',
     seriesTitle: 'Sulde & Operational Bot Architecture',
     seriesDescription:
-      'From three-plane governance and FTS5 retrieval to soul-microkernel role separation, anti-burn operations, and 7-round interleaved Pareto A/B gates — a complete six-part engineering walkthrough.',
+      'From three-plane governance and FTS5 retrieval to soul-microkernel role separation, anti-burn operations, Pareto A/B gates, and four-layer denoised FinOps ledgers with shift-left circuit breakers — a complete seven-part engineering walkthrough.',
     articlesHeading: 'Published Essays',
     emptyStateTitle: 'Essays are being prepared',
     emptyStateBody: 'Content files have not been synced into src/content/posts yet.',
@@ -91,10 +91,10 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     mastheadTitle: '构建确定性的 AI 智能体工程系统',
     mastheadIntro:
       '以长文架构剖析与手绘白板图谱，拆解生产环境中 AI 编程插件与运维机器人的演进路径、治理边界与可靠性设计。',
-    seriesKicker: '精选六篇深度专题',
+    seriesKicker: '精选七篇深度专题',
     seriesTitle: 'Sulde 插件与运维 Bot 架构演进',
     seriesDescription:
-      '从三平面架构、FTS5 低延迟检索与治理层升级，到 Soul 微内核角色矩阵、防烧钱确定性运维与三层按需路由/帕累托 A/B 门禁——完整六篇工程实录。',
+      '从三平面架构、FTS5 低延迟检索与治理层升级，到 Soul 微内核、防烧钱运维、帕累托 A/B 门禁与四层去噪 FinOps 账本及左移熔断——完整七篇工程实录。',
     articlesHeading: '全部文章',
     emptyStateTitle: '文章同步准备中',
     emptyStateBody: '当前尚未在 src/content/posts 同步文章内容。',
@@ -133,6 +133,6 @@ export const SERIES_REGISTRY: Record<
   'sulde-architecture': {
     enTitle: 'Sulde & Operational Bot Architecture',
     zhTitle: 'Sulde 插件与运维 Bot 架构演进',
-    totalParts: 6,
+    totalParts: 7,
   },
 };

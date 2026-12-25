@@ -67,9 +67,16 @@ EXPECTED_STYLE_C_IMAGES: Tuple[str, ...] = (
 )
 EXPECTED_STYLE_C_IMAGE_SET = frozenset(EXPECTED_STYLE_C_IMAGES)
 
-EXPECTED_SHARED_STYLE_C_IMAGES: Tuple[str, ...] = (
+EXPECTED_SHARED_V26_STYLE_C_IMAGES: Tuple[str, ...] = (
     "p06-fig1-three-layer-microkernel-routing-styleC.png",
     "p06-fig2-pareto-interleaved-ab-rollback-styleC.png",
+)
+EXPECTED_SHARED_V27_STYLE_C_IMAGES: Tuple[str, ...] = (
+    "p07-fig1-four-layer-observability-gap-styleC.png",
+    "p07-fig2-quality-ledger-shift-left-flywheel-styleC.png",
+)
+EXPECTED_SHARED_STYLE_C_IMAGES: Tuple[str, ...] = (
+    EXPECTED_SHARED_V26_STYLE_C_IMAGES + EXPECTED_SHARED_V27_STYLE_C_IMAGES
 )
 EXPECTED_SHARED_STYLE_C_IMAGE_SET = frozenset(EXPECTED_SHARED_STYLE_C_IMAGES)
 
@@ -502,7 +509,8 @@ def scan_hygiene(blog_dir: Path) -> List[str]:
                 rel = (Path(root) / fname).relative_to(blog_dir).as_posix()
                 violations.append(f"hygiene[pyc-file] {rel}")
 
-    # 3. Zero forbidden placeholder/lint-bypass markers in src/ and scripts/
+    # 3. Zero forbidden placeholder/lint-bypass markers in code under src/ and scripts/
+    #    (Editorial prose under src/content/posts/ may discuss placeholder-marker gates as subject matter.)
     for code_dir_name in ("src", "scripts"):
         code_dir = blog_dir / code_dir_name
         if not code_dir.is_dir():
@@ -514,6 +522,8 @@ def scan_hygiene(blog_dir: Path) -> List[str]:
                 if fpath.suffix.lower() not in TEXT_EXTENSIONS:
                     continue
                 rel = fpath.relative_to(blog_dir).as_posix()
+                if rel.startswith("src/content/posts/"):
+                    continue
                 for lineno, line in enumerate(fpath.read_text(encoding="utf-8").splitlines(), 1):
                     m = _HYGIENE_RE.search(line)
                     if m:
@@ -543,9 +553,10 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
         if not req.is_file() or req.stat().st_size == 0:
             violations.append(f"dist[missing-or-empty] {rel}")
 
-    for rss_file in sorted(dist_dir.rglob("*rss*.xml")):
-        rel = rss_file.relative_to(blog_dir).as_posix()
-        violations.append(f"dist[unexpected-rss-file] {rel}")
+    for feed_pattern in ("*rss*.xml", "*atom*.xml", "*feed*.xml"):
+        for rss_file in sorted(dist_dir.rglob(feed_pattern)):
+            rel = rss_file.relative_to(blog_dir).as_posix()
+            violations.append(f"dist[unexpected-rss-file] {rel}")
 
     for img_name in EXPECTED_STYLE_C_IMAGES:
         zh_img_path = dist_dir / "images" / "posts" / img_name
@@ -603,12 +614,15 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
     src_zh_dir = source_dir / "assets" / "v24"
     src_en_dir = src_zh_dir / "en"
     src_v26_dir = source_dir / "assets" / "v26"
+    src_v27_dir = source_dir / "assets" / "v27"
     if not src_zh_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v24 in source directory")
     if not src_en_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v24/en in source directory")
     if not src_v26_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v26 in source directory")
+    if not src_v27_dir.is_dir():
+        violations.append("source[missing-dir] missing assets/v27 in source directory")
     if violations:
         return violations
 
@@ -653,27 +667,31 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
                         f"dest={dest_digest[:12]} != src={src_digest[:12]}"
                     )
 
-    for img_name in EXPECTED_SHARED_STYLE_C_IMAGES:
-        src_path = src_v26_dir / img_name
-        src_err = validate_png_file(src_path)
-        if src_err:
-            violations.append(f"source[invalid-png] v26/{img_name}: {src_err}")
-            continue
-        src_digest = sha256_file(src_path)
-        for scope_name, zh_dir, _en_dir in targets:
-            dest_path = zh_dir / img_name
-            dest_err = validate_png_file(dest_path)
-            if dest_err:
-                violations.append(
-                    f"source[dest-invalid] {scope_name}/v26/{img_name}: {dest_err}"
-                )
+    for series_tag, src_shared_dir, expected_shared in (
+        ("v26", src_v26_dir, EXPECTED_SHARED_V26_STYLE_C_IMAGES),
+        ("v27", src_v27_dir, EXPECTED_SHARED_V27_STYLE_C_IMAGES),
+    ):
+        for img_name in expected_shared:
+            src_path = src_shared_dir / img_name
+            src_err = validate_png_file(src_path)
+            if src_err:
+                violations.append(f"source[invalid-png] {series_tag}/{img_name}: {src_err}")
                 continue
-            dest_digest = sha256_file(dest_path)
-            if dest_digest != src_digest:
-                violations.append(
-                    f"source[sha256-mismatch] {scope_name}/v26/{img_name}: "
-                    f"dest={dest_digest[:12]} != src={src_digest[:12]}"
-                )
+            src_digest = sha256_file(src_path)
+            for scope_name, zh_dir, _en_dir in targets:
+                dest_path = zh_dir / img_name
+                dest_err = validate_png_file(dest_path)
+                if dest_err:
+                    violations.append(
+                        f"source[dest-invalid] {scope_name}/{series_tag}/{img_name}: {dest_err}"
+                    )
+                    continue
+                dest_digest = sha256_file(dest_path)
+                if dest_digest != src_digest:
+                    violations.append(
+                        f"source[sha256-mismatch] {scope_name}/{series_tag}/{img_name}: "
+                        f"dest={dest_digest[:12]} != src={src_digest[:12]}"
+                    )
 
     return violations
 
@@ -691,7 +709,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--source-dir",
         default=os.environ.get("SULDE_DOCS_DIR", ""),
-        help="Optional SuldeDocuments directory to verify SHA-256 parity for all 30 bilingual PNGs.",
+        help="Optional SuldeDocuments directory to verify SHA-256 parity for all curated Style C PNGs.",
     )
     parser.add_argument(
         "--check-dist",

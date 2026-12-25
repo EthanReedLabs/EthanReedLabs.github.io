@@ -61,7 +61,7 @@ python -B scripts/new_post.py \
 
 ## 3. Syncing Curated Series Content
 
-When refreshing the curated 6-part series from an external read-only source directory:
+When refreshing the curated 7-part series from an external read-only source directory:
 
 ```bash
 python -B scripts/sync_from_suldedocs.py --source-dir "<PATH_TO_SOURCE_DOCS>" --dry-run
@@ -72,7 +72,7 @@ Alternatively, export `SULDE_DOCS_DIR` and omit `--source-dir`.
 
 Guarantees:
 
-- Strictly read-only on the source directory; strictly whitelist-only (12 curated bilingual articles, 15 bilingual-split v24 Style C PNG pairs, and 2 shared v26 Style C PNGs).
+- Strictly read-only on the source directory; strictly whitelist-only (14 curated bilingual articles, 15 bilingual-split v24 Style C PNG pairs, 2 shared v26 Style C PNGs, and 2 shared v27 Style C PNGs).
 - Strips leading `# H1` and extracts subtitle/description (`<= 180` chars), computes reading time (`~230` WPM EN / `~420` CJK chars/min ZH), rewrites relative figure links to `/images/posts/...`, and normalizes cross-article links.
 - 100% idempotent: running twice produces zero byte changes on the second pass.
 
