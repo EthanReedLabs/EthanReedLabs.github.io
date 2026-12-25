@@ -46,7 +46,8 @@
 
 /* Article Header */
 .article-header {
-  max-width: min(100%, 920px);
+  width: 100%;
+  max-width: 100%;
   padding-bottom: var(--space-6);
   margin-bottom: var(--space-6);
   border-bottom: 1px solid var(--border-hairline);
@@ -87,7 +88,8 @@
 
 .article-subtitle {
   margin: 0 0 var(--space-5);
-  max-width: min(100%, var(--prose-max));
+  width: 100%;
+  max-width: var(--prose-max);
   font-size: 1.0625rem;
   line-height: 1.65;
   color: var(--ink-secondary);
@@ -254,6 +256,7 @@
   font-size: 1.0625rem;
   line-height: 1.75;
   color: var(--ink-primary);
+  text-align: left;
   overflow-wrap: break-word;
   word-wrap: break-word;
 }
@@ -267,7 +270,7 @@ html[lang^="zh"] .prose {
   margin-top: 0;
 }
 
-/* Comfortable reading measure for running prose; technical blocks span full main column */
+/* Full-width main-column alignment: running prose and technical artifacts share the exact same measure */
 .prose > p,
 .prose > ul,
 .prose > ol,
@@ -275,14 +278,7 @@ html[lang^="zh"] .prose {
 .prose > h2,
 .prose > h3,
 .prose > h4,
-.prose > hr {
-  max-width: min(100%, var(--prose-max));
-}
-
-.prose > p:has(> img:only-child) {
-  max-width: 100%;
-}
-
+.prose > hr,
 .prose > .code-block-wrap,
 .prose > pre,
 .prose > .table-scroll,
@@ -291,7 +287,7 @@ html[lang^="zh"] .prose {
 .prose > img,
 .series-nav {
   width: 100%;
-  max-width: 100%;
+  max-width: var(--prose-max);
 }
 
 .prose h2,

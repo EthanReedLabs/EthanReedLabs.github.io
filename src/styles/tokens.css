@@ -55,7 +55,7 @@
 
   /* Layout Dimensions */
   --container-max: min(1360px, 94vw);
-  --prose-max: 88ch;
+  --prose-max: 100%;
   --toc-width: 220px;
   --header-height: 64px;
 
