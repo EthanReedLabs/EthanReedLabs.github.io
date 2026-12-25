@@ -2,6 +2,7 @@ export type Lang = 'en' | 'zh';
 
 export const SITE_URL = (import.meta.env.SITE || 'https://ethanreedlabs.github.io').replace(/\/$/, '');
 export const BRAND_NAME = 'EthanReedLabs';
+export const GITHUB_URL = 'https://github.com/EthanReedLabs';
 
 export interface SiteLocaleMeta {
   htmlLang: string;
@@ -19,7 +20,10 @@ export interface SiteLocaleMeta {
   emptyStateBody: string;
   navHome: string;
   navSeries: string;
+  navGithub: string;
   navRss: string;
+  navRssAria: string;
+  githubAria: string;
   langSwitchLabel: string;
   langSwitchAria: string;
   readEssay: string;
@@ -61,7 +65,10 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     emptyStateBody: 'Content files have not been synced into src/content/posts yet.',
     navHome: 'Index',
     navSeries: 'Series',
+    navGithub: 'GitHub',
     navRss: 'RSS',
+    navRssAria: 'Subscribe to EthanReedLabs English RSS feed',
+    githubAria: 'EthanReedLabs on GitHub (opens in a new tab)',
     langSwitchLabel: '中文',
     langSwitchAria: 'Switch language to Simplified Chinese',
     readEssay: 'Read essay',
@@ -101,7 +108,10 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     emptyStateBody: '当前尚未在 src/content/posts 同步文章内容。',
     navHome: '首页',
     navSeries: '系列专题',
+    navGithub: 'GitHub',
     navRss: 'RSS 订阅',
+    navRssAria: '订阅 EthanReedLabs 中文 RSS',
+    githubAria: '访问 EthanReedLabs 的 GitHub 主页（新窗口打开）',
     langSwitchLabel: 'English',
     langSwitchAria: '切换至英文版',
     readEssay: '阅读全文',

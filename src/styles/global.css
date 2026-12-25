@@ -161,7 +161,13 @@ a:hover {
   color: var(--ink-primary);
 }
 
-.site-nav__rss-text {
+.site-nav__link svg {
+  flex-shrink: 0;
+  display: block;
+}
+
+.site-nav__rss-text,
+.site-nav__label {
   display: inline;
 }
 
@@ -204,6 +210,15 @@ a:hover {
   .site-nav__link {
     font-size: 0.8125rem;
     gap: 4px;
+  }
+
+  .site-nav__link--icon {
+    padding: 6px;
+    border-radius: var(--radius-sm);
+  }
+
+  .site-nav__label {
+    display: none;
   }
 
   .site-nav__link--desktop {
@@ -558,6 +573,17 @@ a:hover {
 
 .site-footer__links a:hover {
   color: var(--accent-terracotta);
+}
+
+.site-footer__link--icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.site-footer__link--icon svg {
+  flex-shrink: 0;
+  display: block;
 }
 
 /* Reduced Motion */

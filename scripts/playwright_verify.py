@@ -98,6 +98,40 @@ def inspect_view(
                     naturalHeight: img.naturalHeight,
                 }));
                 const brokenImages = imgs.filter((i) => !i.complete || i.naturalWidth <= 0);
+                const checkGithubLink = (selector) => {
+                    const el = document.querySelector(selector);
+                    if (!el) return { present: false, ok: false };
+                    const rect = el.getBoundingClientRect();
+                    const svg = el.querySelector('svg');
+                    const svgRect = svg ? svg.getBoundingClientRect() : null;
+                    const relTokens = (el.getAttribute('rel') || '').toLowerCase().split(/\\s+/).filter(Boolean);
+                    const target = el.getAttribute('target') || '';
+                    const ariaLabel = (el.getAttribute('aria-label') || '').trim();
+                    const ok = Boolean(
+                        rect.width > 0 &&
+                        rect.height > 0 &&
+                        svgRect &&
+                        svgRect.width >= 12 &&
+                        svgRect.height >= 12 &&
+                        target === '_blank' &&
+                        relTokens.includes('noopener') &&
+                        relTokens.includes('noreferrer') &&
+                        ariaLabel.length > 0
+                    );
+                    return {
+                        present: true,
+                        ok,
+                        width: Math.round(rect.width * 100) / 100,
+                        height: Math.round(rect.height * 100) / 100,
+                        svgWidth: svgRect ? Math.round(svgRect.width * 100) / 100 : 0,
+                        svgHeight: svgRect ? Math.round(svgRect.height * 100) / 100 : 0,
+                        target,
+                        rel: relTokens,
+                        ariaLabel,
+                    };
+                };
+                const githubHeader = checkGithubLink('header a[href="https://github.com/EthanReedLabs"]');
+                const githubFooter = checkGithubLink('footer a[href="https://github.com/EthanReedLabs"]');
                 return {
                     lang: document.documentElement.lang || '',
                     scrollWidth,
@@ -105,6 +139,8 @@ def inspect_view(
                     horizontalOverflow: scrollWidth > innerWidth,
                     imageCount: imgs.length,
                     brokenImages,
+                    githubHeader,
+                    githubFooter,
                 };
             }"""
         )
@@ -115,6 +151,8 @@ def inspect_view(
             and len(http_errors) == 0
             and not metrics["horizontalOverflow"]
             and len(metrics["brokenImages"]) == 0
+            and bool(metrics.get("githubHeader", {}).get("ok"))
+            and bool(metrics.get("githubFooter", {}).get("ok"))
         )
 
         return {
