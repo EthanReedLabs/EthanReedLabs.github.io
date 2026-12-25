@@ -6,7 +6,7 @@
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `SITE_URL` | `https://ethanreedlabs.github.io` | Canonical domain used for `<link rel="canonical">`, `hreflang`, Open Graph URLs, RSS feeds, and `sitemap-index.xml`. |
+| `SITE_URL` | `https://ethanreedlabs.github.io` | Canonical domain used for `<link rel="canonical">`, `hreflang`, Open Graph URLs, and `sitemap-index.xml`. |
 | `BASE_PATH` | `/` | Root URL prefix. Keep `/` for root domains or set `/blog/` for subpath hosting. |
 
 ## Build & Verification Commands
@@ -85,7 +85,7 @@ server {
         try_files $uri =404;
     }
 
-    # Short cache for HTML pages, RSS, and sitemap
+    # Short cache for HTML pages and sitemap
     location / {
         add_header Cache-Control "public, max-age=300";
         try_files $uri $uri/ =404;

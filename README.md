@@ -9,7 +9,7 @@ Bilingual (English / Simplified Chinese) static engineering publication built wi
   - `/` and `/en/` — English index
   - `/zh/` — Chinese index
   - `/en/posts/<slug>/` & `/zh/posts/<slug>/` — Paired articles linked via `translationKey` and `hreflang` alternates
-  - `/rss-en.xml`, `/rss-zh.xml`, `/sitemap-index.xml` — Bilingual RSS feeds and sitemap
+  - `/sitemap-index.xml` — Bilingual XML sitemap
 - **Editorial Reading Experience**:
   - Warm archival paper palette (`#FAF9F5` / `#FDFDFB`) matched to hand-drawn whiteboard diagrams
   - Reading progress hairline bar, sticky desktop TOC, collapsible mobile TOC

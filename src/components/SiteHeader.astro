@@ -1,6 +1,6 @@
 ---
 import { BRAND_NAME, GITHUB_URL, SITE_META, type Lang } from '../config/site';
-import { getHomeUrl, withBase } from '../lib/posts';
+import { getHomeUrl } from '../lib/posts';
 
 export interface Props {
   lang: Lang;
@@ -10,7 +10,6 @@ export interface Props {
 const { lang, langSwitchHref } = Astro.props;
 const meta = SITE_META[lang];
 const homeHref = lang === 'zh' ? getHomeUrl('zh') : getHomeUrl('en', true);
-const rssHref = lang === 'zh' ? withBase('/rss-zh.xml') : withBase('/rss-en.xml');
 ---
 
 <header class="site-header">
@@ -43,14 +42,6 @@ const rssHref = lang === 'zh' ? withBase('/rss-zh.xml') : withBase('/rss-en.xml'
           <path d="M9 18c-4.51 2-5-2-7-2" />
         </svg>
         <span class="site-nav__label">{meta.navGithub}</span>
-      </a>
-      <a class="site-nav__link site-nav__link--icon" href={rssHref} aria-label={meta.navRssAria}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 11a9 9 0 0 1 9 9" />
-          <path d="M4 4a16 16 0 0 1 16 16" />
-          <circle cx="5" cy="19" r="1" />
-        </svg>
-        <span class="site-nav__rss-text site-nav__label">{meta.navRss}</span>
       </a>
       <a
         class="lang-switch"

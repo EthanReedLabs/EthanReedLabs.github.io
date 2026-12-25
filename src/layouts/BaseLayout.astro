@@ -44,8 +44,6 @@ const enUrl = enAlternatePath ? toAbsoluteUrl(enAlternatePath, Astro.site) : und
 const zhUrl = zhAlternatePath ? toAbsoluteUrl(zhAlternatePath, Astro.site) : undefined;
 const xDefaultUrl = xDefaultPath ? toAbsoluteUrl(xDefaultPath, Astro.site) : undefined;
 const ogImageUrl = ogImage ? toAbsoluteUrl(ogImage, Astro.site) : undefined;
-const rssEnUrl = toAbsoluteUrl('/rss-en.xml', Astro.site);
-const rssZhUrl = toAbsoluteUrl('/rss-zh.xml', Astro.site);
 const ogLocale = lang === 'zh' ? 'zh_CN' : 'en_US';
 ---
 
@@ -63,8 +61,6 @@ const ogLocale = lang === 'zh' ? 'zh_CN' : 'en_US';
     {enUrl && <link rel="alternate" hreflang="en" href={enUrl} />}
     {zhUrl && <link rel="alternate" hreflang="zh-CN" href={zhUrl} />}
     {xDefaultUrl && <link rel="alternate" hreflang="x-default" href={xDefaultUrl} />}
-    <link rel="alternate" type="application/rss+xml" title={SITE_META.en.rssTitle} href={rssEnUrl} />
-    <link rel="alternate" type="application/rss+xml" title={SITE_META.zh.rssTitle} href={rssZhUrl} />
 
     <meta property="og:site_name" content={BRAND_NAME} />
     <meta property="og:type" content={ogType} />

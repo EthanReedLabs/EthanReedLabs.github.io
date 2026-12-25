@@ -516,8 +516,6 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
         dist_dir / "index.html",
         dist_dir / "en" / "index.html",
         dist_dir / "zh" / "index.html",
-        dist_dir / "rss-en.xml",
-        dist_dir / "rss-zh.xml",
         dist_dir / "sitemap-index.xml",
     ]
     for lang in ("en", "zh"):
@@ -528,6 +526,10 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
         rel = req.relative_to(blog_dir).as_posix()
         if not req.is_file() or req.stat().st_size == 0:
             violations.append(f"dist[missing-or-empty] {rel}")
+
+    for rss_file in sorted(dist_dir.rglob("*rss*.xml")):
+        rel = rss_file.relative_to(blog_dir).as_posix()
+        violations.append(f"dist[unexpected-rss-file] {rel}")
 
     for img_name in EXPECTED_STYLE_C_IMAGES:
         zh_img_path = dist_dir / "images" / "posts" / img_name
@@ -548,6 +550,10 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
             violations.append(f"dist[missing-canonical] {rel}")
         if "hreflang=" not in html:
             violations.append(f"dist[missing-hreflang] {rel}")
+        if "application/rss+xml" in html.lower():
+            violations.append(f"dist[unexpected-rss-link] {rel}: application/rss+xml tag found")
+        if re.search(r'href=["\'][^"\']*rss[^"\']*\.xml', html, re.IGNORECASE):
+            violations.append(f"dist[unexpected-rss-href] {rel}: RSS href link found")
 
         page_lang: Optional[str] = None
         if rel in ("dist/index.html", "dist/en/index.html") or rel.startswith("dist/en/posts/"):

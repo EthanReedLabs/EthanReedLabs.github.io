@@ -21,8 +21,6 @@ export interface SiteLocaleMeta {
   navHome: string;
   navSeries: string;
   navGithub: string;
-  navRss: string;
-  navRssAria: string;
   githubAria: string;
   langSwitchLabel: string;
   langSwitchAria: string;
@@ -39,8 +37,6 @@ export interface SiteLocaleMeta {
   copiedLabel: string;
   zoomHint: string;
   lightboxCloseLabel: string;
-  rssTitle: string;
-  rssDescription: string;
   footerColophon: string;
   footerAllRights: string;
 }
@@ -66,8 +62,6 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     navHome: 'Index',
     navSeries: 'Series',
     navGithub: 'GitHub',
-    navRss: 'RSS',
-    navRssAria: 'Subscribe to EthanReedLabs English RSS feed',
     githubAria: 'EthanReedLabs on GitHub (opens in a new tab)',
     langSwitchLabel: '中文',
     langSwitchAria: 'Switch language to Simplified Chinese',
@@ -84,8 +78,6 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     copiedLabel: 'Copied',
     zoomHint: 'Click diagram to inspect full resolution',
     lightboxCloseLabel: 'Close full-resolution preview',
-    rssTitle: 'EthanReedLabs (English)',
-    rssDescription: 'Engineering essays on AI agent architecture, deterministic workflows, and production governance.',
     footerColophon: 'Static editorial build · Offline typography · Zero trackers.',
     footerAllRights: 'EthanReedLabs',
   },
@@ -109,8 +101,6 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     navHome: '首页',
     navSeries: '系列专题',
     navGithub: 'GitHub',
-    navRss: 'RSS 订阅',
-    navRssAria: '订阅 EthanReedLabs 中文 RSS',
     githubAria: '访问 EthanReedLabs 的 GitHub 主页（新窗口打开）',
     langSwitchLabel: 'English',
     langSwitchAria: '切换至英文版',
@@ -127,8 +117,6 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     copiedLabel: '已复制',
     zoomHint: '点击图示查看大图',
     lightboxCloseLabel: '关闭大图预览',
-    rssTitle: 'EthanReedLabs（中文）',
-    rssDescription: 'AI 智能体架构、确定性运维与工程治理深度文章。',
     footerColophon: '纯静态构建 · 离线排版栈 · 零追踪器。',
     footerAllRights: 'EthanReedLabs',
   },

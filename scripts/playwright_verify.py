@@ -102,7 +102,7 @@ def inspect_view(
                     const el = document.querySelector(selector);
                     if (!el) return { present: false, ok: false };
                     const rect = el.getBoundingClientRect();
-                    const svg = el.querySelector('svg');
+                    const svg = el.querySelector('svg[aria-hidden="true"]');
                     const svgRect = svg ? svg.getBoundingClientRect() : null;
                     const relTokens = (el.getAttribute('rel') || '').toLowerCase().split(/\\s+/).filter(Boolean);
                     const target = el.getAttribute('target') || '';
@@ -132,6 +132,12 @@ def inspect_view(
                 };
                 const githubHeader = checkGithubLink('header a[href="https://github.com/EthanReedLabs"]');
                 const githubFooter = checkGithubLink('footer a[href="https://github.com/EthanReedLabs"]');
+                const rssLinks = Array.from(document.querySelectorAll('a[href*="rss" i]')).map(
+                    (a) => a.getAttribute('href') || ''
+                );
+                const rssHeadLinks = Array.from(
+                    document.querySelectorAll('link[type="application/rss+xml"]')
+                ).map((l) => l.getAttribute('href') || '');
                 return {
                     lang: document.documentElement.lang || '',
                     scrollWidth,
@@ -141,6 +147,9 @@ def inspect_view(
                     brokenImages,
                     githubHeader,
                     githubFooter,
+                    rssLinks,
+                    rssHeadLinks,
+                    rssCount: rssLinks.length + rssHeadLinks.length,
                 };
             }"""
         )
@@ -153,6 +162,7 @@ def inspect_view(
             and len(metrics["brokenImages"]) == 0
             and bool(metrics.get("githubHeader", {}).get("ok"))
             and bool(metrics.get("githubFooter", {}).get("ok"))
+            and metrics.get("rssCount", -1) == 0
         )
 
         return {

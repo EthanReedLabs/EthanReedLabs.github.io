@@ -85,7 +85,7 @@ All 30 bilingual technical diagrams (15 ZH under `/images/posts/` and 15 EN unde
 ## 4. Non-Negotiable Engineering Guardrails
 
 1. **Zero external font or CDN requests**: No `fonts.googleapis.com`, no third-party analytics, no trackers, no popups, no cookie banners.
-2. **Zero emojis in UI chrome**: Every icon (language switch, copy code, check, zoom, chevron, RSS, GitHub, arrow) is an inline 1.5px stroke SVG with `aria-hidden="true"`.
+2. **Zero emojis in UI chrome**: Every icon (language switch, copy code, check, zoom, chevron, GitHub, arrow) is an inline 1.5px stroke SVG with `aria-hidden="true"`.
 3. **Zero horizontal overflow**: Enforced at `390px` mobile and `1440px` desktop across homepages and long-form articles.
 4. **Reduced motion**: `@media (prefers-reduced-motion: reduce)` disables non-essential transitions and smooth scrolling.
 5. **Code hygiene**: Zero `@ts-ignore`, zero `eslint-disable`, zero `TODO` / `FIXME` placeholders in production code.
