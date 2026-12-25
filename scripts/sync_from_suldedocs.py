@@ -35,6 +35,10 @@ class SeriesPart:
     tags_zh: Tuple[str, ...]
 
     def hero_image_for(self, lang: str) -> str:
+        if self.hero_image_name in WHITELIST_SHARED_V26_IMAGE_SET:
+            if lang not in ("en", "zh"):
+                raise ValueError(f"Unsupported language for hero image: {lang!r}")
+            return f"/images/posts/{self.hero_image_name}"
         if self.hero_image_name not in WHITELIST_IMAGE_SET:
             raise ValueError(
                 f"{self.slug}: hero image '{self.hero_image_name}' is not in the Style C whitelist"
@@ -109,6 +113,17 @@ WHITELIST_PARTS: Tuple[SeriesPart, ...] = (
         tags_en=("anti-burn", "deterministic-ops", "backoff", "session-lifecycle", "observability"),
         tags_zh=("防空烧", "确定性运维", "共享退避", "热换舱"),
     ),
+    SeriesPart(
+        translation_key="sulde-series-06",
+        slug="microkernel-routing-and-pareto-ab-gate",
+        pub_date="2026-12-25",
+        series_order=6,
+        hero_image_name="p06-fig1-three-layer-microkernel-routing-styleC.png",
+        en_source="06-en-microkernel-routing-and-pareto-ab-gate.md",
+        zh_source="06-zh-microkernel-routing-and-pareto-ab-gate.md",
+        tags_en=("microkernel", "on-demand-routing", "pareto-ab", "sulde", "governance"),
+        tags_zh=("微内核路由", "按需规则卡", "帕累托AB门禁", "Sulde", "工程治理"),
+    ),
 )
 
 WHITELIST_IMAGES: Tuple[str, ...] = (
@@ -131,6 +146,13 @@ WHITELIST_IMAGES: Tuple[str, ...] = (
 
 WHITELIST_IMAGE_SET = frozenset(WHITELIST_IMAGES)
 
+WHITELIST_SHARED_V26_IMAGES: Tuple[str, ...] = (
+    "p06-fig1-three-layer-microkernel-routing-styleC.png",
+    "p06-fig2-pareto-interleaved-ab-rollback-styleC.png",
+)
+
+WHITELIST_SHARED_V26_IMAGE_SET = frozenset(WHITELIST_SHARED_V26_IMAGES)
+
 ARTICLE_ROUTE_MAP: Dict[str, str] = {}
 for _part in WHITELIST_PARTS:
     ARTICLE_ROUTE_MAP[_part.en_source] = f"/en/posts/{_part.slug}/"
@@ -141,6 +163,7 @@ _SUBTITLE_ZH_RE = re.compile(r"^>\s*\*\*副标题\*\*\s*[：:]\s*(.+)$")
 _CJK_CHAR_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 _LATIN_WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['._-][A-Za-z0-9]+)*")
 _IMAGE_REF_RE = re.compile(r"(!\[[^\]]*\]\()assets/v24/((?:en/)?[^)\s]+\.png)(\))")
+_SHARED_V26_IMAGE_REF_RE = re.compile(r"(!\[[^\]]*\]\()assets/v26/([^)\s]+\.png)(\))")
 _POST_IMG_CHECK_RE = re.compile(r"!\[[^\]]*\]\((/images/posts/[^)\s]+)\)")
 _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+\.md(?:#[^)\s]*)?)\)")
 
@@ -217,14 +240,33 @@ def rewrite_links_and_images(body: str, lang: str, source_name: str) -> str:
 
     updated = _IMAGE_REF_RE.sub(_replace_img, body)
 
+    def _replace_v26_img(match: re.Match) -> str:
+        prefix, filename, suffix = match.group(1), match.group(2), match.group(3)
+        if "/" in filename or filename not in WHITELIST_SHARED_V26_IMAGE_SET:
+            raise ValueError(
+                f"{source_name}: v26 image '{filename}' is not in the explicit shared Style C whitelist"
+            )
+        return f"{prefix}/images/posts/{filename}{suffix}"
+
+    updated = _SHARED_V26_IMAGE_REF_RE.sub(_replace_v26_img, updated)
+
     if "assets/v24/" in updated:
         raise ValueError(
             f"{source_name}: unrewritten 'assets/v24/' reference remains after image rewrite"
         )
+    if "assets/v26/" in updated:
+        raise ValueError(
+            f"{source_name}: unrewritten 'assets/v26/' reference remains after image rewrite"
+        )
 
     for img_match in _POST_IMG_CHECK_RE.finditer(updated):
         img_href = img_match.group(1)
-        if lang == "en" and not img_href.startswith("/images/posts/en/"):
+        is_shared_v26 = (
+            img_href.startswith("/images/posts/")
+            and not img_href.startswith("/images/posts/en/")
+            and img_href[len("/images/posts/") :] in WHITELIST_SHARED_V26_IMAGE_SET
+        )
+        if lang == "en" and not (img_href.startswith("/images/posts/en/") or is_shared_v26):
             raise ValueError(
                 f"{source_name}: EN article contains non-EN image path '{img_href}'"
             )
@@ -413,11 +455,15 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
 
     v24_dir = source_dir / "assets" / "v24"
     v24_en_dir = v24_dir / "en"
+    v26_dir = source_dir / "assets" / "v26"
     if not v24_dir.is_dir():
         print(f"ERROR: missing assets/v24 directory in source: {v24_dir}", file=sys.stderr)
         return 2
     if not v24_en_dir.is_dir():
         print(f"ERROR: missing assets/v24/en directory in source: {v24_en_dir}", file=sys.stderr)
+        return 2
+    if not v26_dir.is_dir():
+        print(f"ERROR: missing assets/v26 directory in source: {v26_dir}", file=sys.stderr)
         return 2
 
     images_zh_out_dir = blog_dir / "public" / "images" / "posts"
@@ -428,6 +474,8 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
     zh_img_unchanged = 0
     en_img_written = 0
     en_img_unchanged = 0
+    shared_img_written = 0
+    shared_img_unchanged = 0
     for filename in WHITELIST_IMAGES:
         src_zh_img = v24_dir / filename
         if not src_zh_img.is_file():
@@ -457,6 +505,21 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
         else:
             en_img_unchanged += 1
 
+    for filename in WHITELIST_SHARED_V26_IMAGES:
+        src_shared_img = v26_dir / filename
+        if not src_shared_img.is_file():
+            print(f"ERROR: missing whitelisted v26 shared image: {src_shared_img}", file=sys.stderr)
+            return 2
+        shared_payload = src_shared_img.read_bytes()
+        if not shared_payload.startswith(PNG_MAGIC):
+            print(f"ERROR: invalid PNG magic bytes (v26): {src_shared_img}", file=sys.stderr)
+            return 2
+        status = write_bytes_idempotent(images_zh_out_dir / filename, shared_payload, dry_run)
+        if status == "written":
+            shared_img_written += 1
+        else:
+            shared_img_unchanged += 1
+
     post_written = 0
     post_unchanged = 0
     for part in WHITELIST_PARTS:
@@ -477,12 +540,14 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
     mode_label = "DRY-RUN" if dry_run else "SYNC"
     zh_total = len(WHITELIST_IMAGES)
     en_total = len(WHITELIST_IMAGES)
+    shared_total = len(WHITELIST_SHARED_V26_IMAGES)
     print(
         f"[{mode_label}] posts: {post_written} written, {post_unchanged} unchanged "
         f"(total {len(WHITELIST_PARTS) * 2}); "
         f"images: zh={zh_img_written} written/{zh_img_unchanged} unchanged ({zh_total}), "
         f"en={en_img_written} written/{en_img_unchanged} unchanged ({en_total}), "
-        f"total={zh_total + en_total}"
+        f"shared_v26={shared_img_written} written/{shared_img_unchanged} unchanged ({shared_total}), "
+        f"total={zh_total + en_total + shared_total}"
     )
     return 0
 

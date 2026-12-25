@@ -67,6 +67,12 @@ EXPECTED_STYLE_C_IMAGES: Tuple[str, ...] = (
 )
 EXPECTED_STYLE_C_IMAGE_SET = frozenset(EXPECTED_STYLE_C_IMAGES)
 
+EXPECTED_SHARED_STYLE_C_IMAGES: Tuple[str, ...] = (
+    "p06-fig1-three-layer-microkernel-routing-styleC.png",
+    "p06-fig2-pareto-interleaved-ab-rollback-styleC.png",
+)
+EXPECTED_SHARED_STYLE_C_IMAGE_SET = frozenset(EXPECTED_SHARED_STYLE_C_IMAGES)
+
 # Dynamically build sensitive tokens so this scanner never triggers on its own source.
 _FORBIDDEN_INTERNAL_TOKENS = (
     "-".join(("00", "v2", "editorial", "roadmap")),
@@ -325,6 +331,12 @@ def sha256_file(path: Path) -> str:
 
 
 def validate_bilingual_image_ref(img_ref: str, lang: str) -> Optional[str]:
+    if lang not in ("en", "zh"):
+        return f"unsupported lang '{lang}'"
+    if img_ref.startswith("/images/posts/") and not img_ref.startswith("/images/posts/en/"):
+        shared_name = img_ref[len("/images/posts/") :]
+        if "/" not in shared_name and shared_name in EXPECTED_SHARED_STYLE_C_IMAGE_SET:
+            return None
     if lang == "en":
         prefix = "/images/posts/en/"
         if not img_ref.startswith(prefix):
@@ -333,15 +345,13 @@ def validate_bilingual_image_ref(img_ref: str, lang: str) -> Optional[str]:
         if "/" in basename or basename not in EXPECTED_STYLE_C_IMAGE_SET:
             return f"EN reference basename '{basename}' is not in expected Style C set"
         return None
-    if lang == "zh":
-        prefix = "/images/posts/"
-        if not img_ref.startswith(prefix) or img_ref.startswith("/images/posts/en/"):
-            return f"ZH reference must be under '{prefix}' (not '/images/posts/en/'), got '{img_ref}'"
-        basename = img_ref[len(prefix) :]
-        if "/" in basename or basename not in EXPECTED_STYLE_C_IMAGE_SET:
-            return f"ZH reference basename '{basename}' is not in expected Style C set"
-        return None
-    return f"unsupported lang '{lang}'"
+    prefix = "/images/posts/"
+    if not img_ref.startswith(prefix) or img_ref.startswith("/images/posts/en/"):
+        return f"ZH reference must be under '{prefix}' (not '/images/posts/en/'), got '{img_ref}'"
+    basename = img_ref[len(prefix) :]
+    if "/" in basename or basename not in EXPECTED_STYLE_C_IMAGE_SET:
+        return f"ZH reference basename '{basename}' is not in expected Style C set"
+    return None
 
 
 def scan_content(blog_dir: Path) -> Tuple[List[str], Dict[str, Set[str]]]:
@@ -402,7 +412,7 @@ def scan_content(blog_dir: Path) -> Tuple[List[str], Dict[str, Set[str]]]:
         if tkey not in non_draft_keys["zh"]:
             violations.append(f"content[bilingual-asymmetry] missing ZH pair for '{tkey}'")
 
-    # All 30 Style C PNGs (15 ZH + 15 EN) must exist and be valid PNGs in public/
+    # All 30 bilingual-split Style C PNGs (15 ZH + 15 EN) + 2 shared v26 PNGs must exist in public/
     public_dir = blog_dir / "public"
     for img_name in EXPECTED_STYLE_C_IMAGES:
         zh_err = validate_png_file(public_dir / "images" / "posts" / img_name)
@@ -414,6 +424,12 @@ def scan_content(blog_dir: Path) -> Tuple[List[str], Dict[str, Set[str]]]:
         if en_err:
             violations.append(
                 f"content[public-image-invalid] public/images/posts/en/{img_name}: {en_err}"
+            )
+    for img_name in EXPECTED_SHARED_STYLE_C_IMAGES:
+        shared_err = validate_png_file(public_dir / "images" / "posts" / img_name)
+        if shared_err:
+            violations.append(
+                f"content[public-image-invalid] public/images/posts/{img_name}: {shared_err}"
             )
 
     # Bilingual image separation + existence + internal link resolution + zero unrewritten .md links
@@ -540,6 +556,11 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
         en_err = validate_png_file(en_img_path)
         if en_err:
             violations.append(f"dist[image-invalid] dist/images/posts/en/{img_name}: {en_err}")
+    for img_name in EXPECTED_SHARED_STYLE_C_IMAGES:
+        shared_img_path = dist_dir / "images" / "posts" / img_name
+        shared_err = validate_png_file(shared_img_path)
+        if shared_err:
+            violations.append(f"dist[image-invalid] dist/images/posts/{img_name}: {shared_err}")
 
     for html_path in sorted(dist_dir.rglob("*.html")):
         rel = html_path.relative_to(blog_dir).as_posix()
@@ -581,10 +602,13 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
 
     src_zh_dir = source_dir / "assets" / "v24"
     src_en_dir = src_zh_dir / "en"
+    src_v26_dir = source_dir / "assets" / "v26"
     if not src_zh_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v24 in source directory")
     if not src_en_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v24/en in source directory")
+    if not src_v26_dir.is_dir():
+        violations.append("source[missing-dir] missing assets/v26 in source directory")
     if violations:
         return violations
 
@@ -628,6 +652,28 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
                         f"source[sha256-mismatch] {scope_name}/{lang_label}/{img_name}: "
                         f"dest={dest_digest[:12]} != src={src_digest[:12]}"
                     )
+
+    for img_name in EXPECTED_SHARED_STYLE_C_IMAGES:
+        src_path = src_v26_dir / img_name
+        src_err = validate_png_file(src_path)
+        if src_err:
+            violations.append(f"source[invalid-png] v26/{img_name}: {src_err}")
+            continue
+        src_digest = sha256_file(src_path)
+        for scope_name, zh_dir, _en_dir in targets:
+            dest_path = zh_dir / img_name
+            dest_err = validate_png_file(dest_path)
+            if dest_err:
+                violations.append(
+                    f"source[dest-invalid] {scope_name}/v26/{img_name}: {dest_err}"
+                )
+                continue
+            dest_digest = sha256_file(dest_path)
+            if dest_digest != src_digest:
+                violations.append(
+                    f"source[sha256-mismatch] {scope_name}/v26/{img_name}: "
+                    f"dest={dest_digest[:12]} != src={src_digest[:12]}"
+                )
 
     return violations
 
