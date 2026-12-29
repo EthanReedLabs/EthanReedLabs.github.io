@@ -79,10 +79,15 @@ EXPECTED_SHARED_V28_STYLE_C_IMAGES: Tuple[str, ...] = (
     "p08-fig1-shift-left-overfire-and-tautology-styleC.png",
     "p08-fig2-six-boundary-comment-guard-architecture-styleC.png",
 )
+EXPECTED_SHARED_V29_STYLE_C_IMAGES: Tuple[str, ...] = (
+    "p09-fig1-five-rulers-and-dual-blind-triangulation-styleC.png",
+    "p09-fig2-pareto-wave0-and-cross-repo-ssot-styleC.png",
+)
 EXPECTED_SHARED_STYLE_C_IMAGES: Tuple[str, ...] = (
     EXPECTED_SHARED_V26_STYLE_C_IMAGES
     + EXPECTED_SHARED_V27_STYLE_C_IMAGES
     + EXPECTED_SHARED_V28_STYLE_C_IMAGES
+    + EXPECTED_SHARED_V29_STYLE_C_IMAGES
 )
 EXPECTED_SHARED_STYLE_C_IMAGE_SET = frozenset(EXPECTED_SHARED_STYLE_C_IMAGES)
 
@@ -622,6 +627,7 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
     src_v26_dir = source_dir / "assets" / "v26"
     src_v27_dir = source_dir / "assets" / "v27"
     src_v28_dir = source_dir / "assets" / "v28"
+    src_v29_dir = source_dir / "assets" / "v29"
     if not src_zh_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v24 in source directory")
     if not src_en_dir.is_dir():
@@ -632,6 +638,8 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
         violations.append("source[missing-dir] missing assets/v27 in source directory")
     if not src_v28_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v28 in source directory")
+    if not src_v29_dir.is_dir():
+        violations.append("source[missing-dir] missing assets/v29 in source directory")
     if violations:
         return violations
 
@@ -680,6 +688,7 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
         ("v26", src_v26_dir, EXPECTED_SHARED_V26_STYLE_C_IMAGES),
         ("v27", src_v27_dir, EXPECTED_SHARED_V27_STYLE_C_IMAGES),
         ("v28", src_v28_dir, EXPECTED_SHARED_V28_STYLE_C_IMAGES),
+        ("v29", src_v29_dir, EXPECTED_SHARED_V29_STYLE_C_IMAGES),
     ):
         for img_name in expected_shared:
             src_path = src_shared_dir / img_name
