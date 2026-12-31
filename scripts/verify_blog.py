@@ -83,11 +83,16 @@ EXPECTED_SHARED_V29_STYLE_C_IMAGES: Tuple[str, ...] = (
     "p09-fig1-five-rulers-and-dual-blind-triangulation-styleC.png",
     "p09-fig2-pareto-wave0-and-cross-repo-ssot-styleC.png",
 )
+EXPECTED_SHARED_V30_STYLE_C_IMAGES: Tuple[str, ...] = (
+    "p10-fig1-l3-control-to-l4-self-compiling-os-styleC.png",
+    "p10-fig2-before-after-empirical-scoreboard-styleC.png",
+)
 EXPECTED_SHARED_STYLE_C_IMAGES: Tuple[str, ...] = (
     EXPECTED_SHARED_V26_STYLE_C_IMAGES
     + EXPECTED_SHARED_V27_STYLE_C_IMAGES
     + EXPECTED_SHARED_V28_STYLE_C_IMAGES
     + EXPECTED_SHARED_V29_STYLE_C_IMAGES
+    + EXPECTED_SHARED_V30_STYLE_C_IMAGES
 )
 EXPECTED_SHARED_STYLE_C_IMAGE_SET = frozenset(EXPECTED_SHARED_STYLE_C_IMAGES)
 
@@ -98,6 +103,7 @@ _FORBIDDEN_INTERNAL_TOKENS = (
     "/".join(("assets", "v23")),
     "".join(("-style", "B.png")),
     "".join(("PUBLISH", "_GUIDE.md")),
+    "".join((".", "leo", "/")),
 )
 
 _WIN_PATH_ROOTS = "|".join(
@@ -155,6 +161,8 @@ _HYGIENE_RE = re.compile(r"(?<![A-Za-z0-9_])(?:" + "|".join(re.escape(t) for t i
 _MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 _MD_POST_LINK_RE = re.compile(r"\]\(/(en|zh)/posts/([a-z0-9-]+)/?(?:#[^)\s]*)?\)")
 _MD_REL_MD_LINK_RE = re.compile(r"\]\((?!https?://)([^)\s]+\.md(?:#[^)\s]*)?)\)")
+_EN_PLURAL_PRONOUN_RE = re.compile(r"\b(?:we|our|us)\b", re.IGNORECASE)
+_ZH_PLURAL_PRONOUN = "\u6211\u4eec"
 _HTML_IMG_POST_RE = re.compile(r"""(/images/posts/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.png)""")
 _GOOGLE_FONTS_HOST = ".".join(("fonts", "googleapis", "com"))
 _GOOGLE_STATIC_HOST = ".".join(("fonts", "gstatic", "com"))
@@ -489,6 +497,27 @@ def scan_content(blog_dir: Path) -> Tuple[List[str], Dict[str, Set[str]]]:
                 f"content[unrewritten-md-link] {rel}: {md_match.group(1)}"
             )
 
+        full_post_text = "\n".join(
+            (str(fm.get("title", "")), str(fm.get("subtitle", "")), str(fm.get("description", "")), body)
+        )
+        if lang == "en":
+            plural_hits = _EN_PLURAL_PRONOUN_RE.findall(full_post_text)
+            if plural_hits:
+                violations.append(
+                    f"content[en-plural-pronoun] {rel}: count={len(plural_hits)} first={plural_hits[0]!r}"
+                )
+            em_dash_count = full_post_text.count("\u2014")
+            if em_dash_count > 0:
+                violations.append(
+                    f"content[en-em-dash] {rel}: count={em_dash_count}"
+                )
+        elif lang == "zh":
+            zh_plural_count = full_post_text.count(_ZH_PLURAL_PRONOUN)
+            if zh_plural_count > 0:
+                violations.append(
+                    f"content[zh-plural-pronoun] {rel}: count={zh_plural_count}"
+                )
+
     return violations, slugs_by_lang
 
 
@@ -628,6 +657,7 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
     src_v27_dir = source_dir / "assets" / "v27"
     src_v28_dir = source_dir / "assets" / "v28"
     src_v29_dir = source_dir / "assets" / "v29"
+    src_v30_dir = source_dir / "assets" / "v30"
     if not src_zh_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v24 in source directory")
     if not src_en_dir.is_dir():
@@ -640,6 +670,8 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
         violations.append("source[missing-dir] missing assets/v28 in source directory")
     if not src_v29_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v29 in source directory")
+    if not src_v30_dir.is_dir():
+        violations.append("source[missing-dir] missing assets/v30 in source directory")
     if violations:
         return violations
 
@@ -689,6 +721,7 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
         ("v27", src_v27_dir, EXPECTED_SHARED_V27_STYLE_C_IMAGES),
         ("v28", src_v28_dir, EXPECTED_SHARED_V28_STYLE_C_IMAGES),
         ("v29", src_v29_dir, EXPECTED_SHARED_V29_STYLE_C_IMAGES),
+        ("v30", src_v30_dir, EXPECTED_SHARED_V30_STYLE_C_IMAGES),
     ):
         for img_name in expected_shared:
             src_path = src_shared_dir / img_name
