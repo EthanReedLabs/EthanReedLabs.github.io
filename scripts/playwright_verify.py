@@ -259,7 +259,7 @@ def inspect_view(
         return {
             "route": route,
             "viewport": viewport,
-            "screenshot": str(screenshot_path),
+            "screenshot": f"screenshots/{screenshot_path.name}",
             "passed": passed,
             "console_errors": console_errors,
             "page_errors": page_errors,
