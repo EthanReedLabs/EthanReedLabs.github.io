@@ -52,10 +52,10 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     mastheadTitle: 'Deterministic Systems for Autonomous Agents',
     mastheadIntro:
       'Long-form architecture notes, whiteboard diagrams, and field-tested engineering patterns for running AI coding plugins and operational bots in production.',
-    seriesKicker: 'FEATURED 10-PART SERIES',
+    seriesKicker: 'FEATURED 11-PART SERIES',
     seriesTitle: 'Sulde & Operational Bot Architecture',
     seriesDescription:
-      'From three-plane governance and FTS5 retrieval to soul-microkernel role separation, anti-burn operations, Pareto A/B gates, denoised FinOps ledgers, shift-left boundary restraint with AST-verified comment governance, five domain-agnostic verification rulers with zero-anchored dual blind audits, and the L3-to-L4 self-compiling engineering OS empirical before-and-after study: a complete ten-part engineering walkthrough.',
+      'From three-plane governance and FTS5 retrieval to soul-microkernel role separation, anti-burn operations, Pareto A/B gates, denoised FinOps ledgers, shift-left boundary restraint with AST-verified comment governance, five domain-agnostic verification rulers with zero-anchored dual blind audits, the L3-to-L4 self-compiling engineering OS empirical before-and-after study, and T0-T3 tiered gates with versioned quality ledgers, honest NO-GO stops, and tri-state memory admission: a complete eleven-part engineering walkthrough.',
     articlesHeading: 'Published Essays',
     emptyStateTitle: 'Essays are being prepared',
     emptyStateBody: 'Content files have not been synced into src/content/posts yet.',
@@ -91,10 +91,10 @@ export const SITE_META: Record<Lang, SiteLocaleMeta> = {
     mastheadTitle: '构建确定性的 AI 智能体工程系统',
     mastheadIntro:
       '以长文架构剖析与手绘白板图谱，拆解生产环境中 AI 编程插件与运维机器人的演进路径、治理边界与可靠性设计。',
-    seriesKicker: '精选十篇深度专题',
+    seriesKicker: '精选十一篇深度专题',
     seriesTitle: 'Sulde 插件与运维 Bot 架构演进',
     seriesDescription:
-      '从三平面架构、FTS5 低延迟检索与治理层升级，到 Soul 微内核、防烧钱运维、帕累托 A/B 门禁、四层去噪 FinOps 账本、左移硬拦截反思与防注释六边界收敛、零领域经验五把硬尺子与零锚定双异构盲审，以及从 L3 控制系统迈向 L4 自编译工程操作系统的 5.5 天实证对照——完整十篇工程实录。',
+      '从三平面架构、FTS5 低延迟检索与治理层升级，到 Soul 微内核、防烧钱运维、帕累托 A/B 门禁、四层去噪 FinOps 账本、左移硬拦截反思与防注释六边界收敛、零领域经验五把硬尺子与零锚定双异构盲审、从 L3 控制系统迈向 L4 自编译工程操作系统的 5.5 天实证对照，以及 T0–T3 分级门禁、版本化质量台账、诚实 NO-GO 底线与三态记忆准入实践——完整十一篇工程实录。',
     articlesHeading: '全部文章',
     emptyStateTitle: '文章同步准备中',
     emptyStateBody: '当前尚未在 src/content/posts 同步文章内容。',
@@ -133,6 +133,6 @@ export const SERIES_REGISTRY: Record<
   'sulde-architecture': {
     enTitle: 'Sulde & Operational Bot Architecture',
     zhTitle: 'Sulde 插件与运维 Bot 架构演进',
-    totalParts: 10,
+    totalParts: 11,
   },
 };

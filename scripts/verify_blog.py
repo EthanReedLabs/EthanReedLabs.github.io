@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -87,14 +88,22 @@ EXPECTED_SHARED_V30_STYLE_C_IMAGES: Tuple[str, ...] = (
     "p10-fig1-l3-control-to-l4-self-compiling-os-styleC.png",
     "p10-fig2-before-after-empirical-scoreboard-styleC.png",
 )
+EXPECTED_SHARED_V31_STYLE_C_IMAGES: Tuple[str, ...] = (
+    "p11-fig1-tiered-gates-and-route-b-ceiling-styleC.png",
+    "p11-fig2-three-state-memory-admission-funnel-styleC.png",
+)
 EXPECTED_SHARED_STYLE_C_IMAGES: Tuple[str, ...] = (
     EXPECTED_SHARED_V26_STYLE_C_IMAGES
     + EXPECTED_SHARED_V27_STYLE_C_IMAGES
     + EXPECTED_SHARED_V28_STYLE_C_IMAGES
     + EXPECTED_SHARED_V29_STYLE_C_IMAGES
     + EXPECTED_SHARED_V30_STYLE_C_IMAGES
+    + EXPECTED_SHARED_V31_STYLE_C_IMAGES
 )
 EXPECTED_SHARED_STYLE_C_IMAGE_SET = frozenset(EXPECTED_SHARED_STYLE_C_IMAGES)
+
+PART10_SLUG = "l3-to-l4-empirical-before-after"
+PART11_SLUG = "tiered-gates-ledger-and-memory-admission"
 
 # Dynamically build sensitive tokens so this scanner never triggers on its own source.
 _FORBIDDEN_INTERNAL_TOKENS = (
@@ -164,6 +173,7 @@ _MD_REL_MD_LINK_RE = re.compile(r"\]\((?!https?://)([^)\s]+\.md(?:#[^)\s]*)?)\)"
 _EN_PLURAL_PRONOUN_RE = re.compile(r"\b(?:we|our|us)\b", re.IGNORECASE)
 _ZH_PLURAL_PRONOUN = "\u6211\u4eec"
 _HTML_IMG_POST_RE = re.compile(r"""(/images/posts/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.png)""")
+_HTML_POST_LINK_RE = re.compile(r"""href=["']/(en|zh)/posts/([a-z0-9-]+)/?(?:#[^"']*)?["']""")
 _GOOGLE_FONTS_HOST = ".".join(("fonts", "googleapis", "com"))
 _GOOGLE_STATIC_HOST = ".".join(("fonts", "gstatic", "com"))
 
@@ -229,13 +239,55 @@ def iter_redaction_files(blog_dir: Path) -> List[Path]:
     return files
 
 
-def scan_redaction(blog_dir: Path) -> List[str]:
-    violations: List[str] = []
-    extra_blocklist = [
+def get_extra_blocklist() -> List[str]:
+    return [
         item.strip()
         for item in os.environ.get("BLOG_EXTRA_BLOCKLIST", "").split(",")
         if item.strip()
     ]
+
+
+def scan_text_redaction(
+    rel: str,
+    text: str,
+    extra_blocklist: List[str],
+    *,
+    prefix: str = "redaction",
+) -> List[str]:
+    violations: List[str] = []
+    lines = text.splitlines()
+    for lineno, line in enumerate(lines, 1):
+        for m in _CN_MOBILE_RE.finditer(line):
+            violations.append(f"{prefix}[pii-mobile] {rel}:{lineno}: {m.group(0)}")
+        for m in _CN_ID_RE.finditer(line):
+            violations.append(f"{prefix}[pii-cn-id] {rel}:{lineno}: {m.group(0)}")
+        for m in _EMAIL_RE.finditer(line):
+            if not is_allowed_email(m.group(0)):
+                violations.append(f"{prefix}[pii-email] {rel}:{lineno}: {m.group(0)}")
+        for label, pat in _SECRET_PATTERNS:
+            if pat.search(line):
+                violations.append(f"{prefix}[secret-{label}] {rel}:{lineno}")
+        for m in _IPV4_RE.finditer(line):
+            octets = tuple(int(g) for g in m.groups())
+            if is_forbidden_ipv4(octets):
+                violations.append(f"{prefix}[raw-ipv4] {rel}:{lineno}: {m.group(0)}")
+        if _WIN_PATH_RE.search(line):
+            violations.append(f"{prefix}[local-win-path] {rel}:{lineno}")
+        if _UNIX_PATH_RE.search(line):
+            violations.append(f"{prefix}[local-unix-path] {rel}:{lineno}")
+        for tok in _FORBIDDEN_INTERNAL_TOKENS:
+            if tok in line:
+                violations.append(f"{prefix}[internal-draft-leak] {rel}:{lineno}: {tok}")
+        lower_line = line.lower()
+        for blocked in extra_blocklist:
+            if blocked.lower() in lower_line:
+                violations.append(f"{prefix}[extra-blocklist] {rel}:{lineno}: {blocked}")
+    return violations
+
+
+def scan_redaction(blog_dir: Path) -> List[str]:
+    violations: List[str] = []
+    extra_blocklist = get_extra_blocklist()
 
     for fpath in iter_redaction_files(blog_dir):
         rel = fpath.relative_to(blog_dir).as_posix()
@@ -243,34 +295,7 @@ def scan_redaction(blog_dir: Path) -> List[str]:
             text = fpath.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-
-        lines = text.splitlines()
-        for lineno, line in enumerate(lines, 1):
-            for m in _CN_MOBILE_RE.finditer(line):
-                violations.append(f"redaction[pii-mobile] {rel}:{lineno}: {m.group(0)}")
-            for m in _CN_ID_RE.finditer(line):
-                violations.append(f"redaction[pii-cn-id] {rel}:{lineno}: {m.group(0)}")
-            for m in _EMAIL_RE.finditer(line):
-                if not is_allowed_email(m.group(0)):
-                    violations.append(f"redaction[pii-email] {rel}:{lineno}: {m.group(0)}")
-            for label, pat in _SECRET_PATTERNS:
-                if pat.search(line):
-                    violations.append(f"redaction[secret-{label}] {rel}:{lineno}")
-            for m in _IPV4_RE.finditer(line):
-                octets = tuple(int(g) for g in m.groups())
-                if is_forbidden_ipv4(octets):
-                    violations.append(f"redaction[raw-ipv4] {rel}:{lineno}: {m.group(0)}")
-            if _WIN_PATH_RE.search(line):
-                violations.append(f"redaction[local-win-path] {rel}:{lineno}")
-            if _UNIX_PATH_RE.search(line):
-                violations.append(f"redaction[local-unix-path] {rel}:{lineno}")
-            for tok in _FORBIDDEN_INTERNAL_TOKENS:
-                if tok in line:
-                    violations.append(f"redaction[internal-draft-leak] {rel}:{lineno}: {tok}")
-            lower_line = line.lower()
-            for blocked in extra_blocklist:
-                if blocked.lower() in lower_line:
-                    violations.append(f"redaction[extra-blocklist] {rel}:{lineno}: {blocked}")
+        violations.extend(scan_text_redaction(rel, text, extra_blocklist, prefix="redaction"))
     return violations
 
 
@@ -613,6 +638,7 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
         if shared_err:
             violations.append(f"dist[image-invalid] dist/images/posts/{img_name}: {shared_err}")
 
+    extra_blocklist = get_extra_blocklist()
     for html_path in sorted(dist_dir.rglob("*.html")):
         rel = html_path.relative_to(blog_dir).as_posix()
         html = html_path.read_text(encoding="utf-8", errors="replace")
@@ -626,6 +652,21 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
             violations.append(f"dist[unexpected-rss-link] {rel}: application/rss+xml tag found")
         if re.search(r'href=["\'][^"\']*rss[^"\']*\.xml', html, re.IGNORECASE):
             violations.append(f"dist[unexpected-rss-href] {rel}: RSS href link found")
+
+        violations.extend(
+            scan_text_redaction(rel, html, extra_blocklist, prefix="dist-redaction")
+        )
+
+        for link_match in _HTML_POST_LINK_RE.finditer(html):
+            target_lang, target_slug = link_match.group(1), link_match.group(2)
+            target_page = dist_dir / target_lang / "posts" / target_slug / "index.html"
+            if (
+                target_slug not in slugs_by_lang.get(target_lang, set())
+                or not target_page.is_file()
+            ):
+                violations.append(
+                    f"dist[broken-post-link] {rel} -> /{target_lang}/posts/{target_slug}/"
+                )
 
         page_lang: Optional[str] = None
         if rel in ("dist/index.html", "dist/en/index.html") or rel.startswith("dist/en/posts/"):
@@ -643,6 +684,26 @@ def scan_dist(blog_dir: Path, slugs_by_lang: Dict[str, Set[str]]) -> List[str]:
                 if sep_err:
                     violations.append(f"dist[{page_lang}-image-leak] {rel} -> {sep_err}")
 
+    for lang in ("en", "zh"):
+        lang_slugs = slugs_by_lang.get(lang, set())
+        if PART10_SLUG in lang_slugs or PART11_SLUG in lang_slugs:
+            part10_html_path = dist_dir / lang / "posts" / PART10_SLUG / "index.html"
+            expected_p11_href = f"/{lang}/posts/{PART11_SLUG}/"
+            if not part10_html_path.is_file():
+                violations.append(
+                    f"dist[missing-part10-page] dist/{lang}/posts/{PART10_SLUG}/index.html"
+                )
+            else:
+                p10_html = part10_html_path.read_text(encoding="utf-8", errors="replace")
+                if (
+                    f'href="{expected_p11_href}"' not in p10_html
+                    and f"href='{expected_p11_href}'" not in p10_html
+                ):
+                    violations.append(
+                        f"dist[missing-part10-to-part11-link] "
+                        f"dist/{lang}/posts/{PART10_SLUG}/index.html -> {expected_p11_href}"
+                    )
+
     return violations
 
 
@@ -658,6 +719,7 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
     src_v28_dir = source_dir / "assets" / "v28"
     src_v29_dir = source_dir / "assets" / "v29"
     src_v30_dir = source_dir / "assets" / "v30"
+    src_v31_dir = source_dir / "assets" / "v31"
     if not src_zh_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v24 in source directory")
     if not src_en_dir.is_dir():
@@ -672,6 +734,8 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
         violations.append("source[missing-dir] missing assets/v29 in source directory")
     if not src_v30_dir.is_dir():
         violations.append("source[missing-dir] missing assets/v30 in source directory")
+    if not src_v31_dir.is_dir():
+        violations.append("source[missing-dir] missing assets/v31 in source directory")
     if violations:
         return violations
 
@@ -722,6 +786,7 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
         ("v28", src_v28_dir, EXPECTED_SHARED_V28_STYLE_C_IMAGES),
         ("v29", src_v29_dir, EXPECTED_SHARED_V29_STYLE_C_IMAGES),
         ("v30", src_v30_dir, EXPECTED_SHARED_V30_STYLE_C_IMAGES),
+        ("v31", src_v31_dir, EXPECTED_SHARED_V31_STYLE_C_IMAGES),
     ):
         for img_name in expected_shared:
             src_path = src_shared_dir / img_name
@@ -748,6 +813,223 @@ def scan_source_parity(blog_dir: Path, source_dir: Path, check_dist: bool) -> Li
     return violations
 
 
+def run_self_test() -> Tuple[bool, List[Dict[str, Any]]]:
+    """Verify fail-closed detection against synthetic negative counterexamples."""
+    cases: List[Dict[str, Any]] = []
+
+    def _write_utf8(path: Path, content: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8", newline="\n")
+
+    def _make_html(body: str) -> str:
+        return (
+            "<!doctype html><html><head>"
+            '<link rel="canonical" href="https://example.com/">'
+            '<link rel="alternate" hreflang="en" href="https://example.com/">'
+            f"</head><body>{body}</body></html>\n"
+        )
+
+    def _make_post(lang: str, slug: str, body: str, hero: str) -> str:
+        return (
+            "---\n"
+            f'title: "Sample {lang}"\n'
+            f'subtitle: "Sample subtitle"\n'
+            f'description: "Sample concise description"\n'
+            f'lang: "{lang}"\n'
+            f'slug: "{slug}"\n'
+            'translationKey: "sample-key"\n'
+            "pubDate: 2027-01-02\n"
+            'author: "EthanReedLabs"\n'
+            f'heroImage: "{hero}"\n'
+            "---\n\n"
+            f"{body}\n"
+        )
+
+    hero_img = "/images/posts/p11-fig1-tiered-gates-and-route-b-ceiling-styleC.png"
+    private_dir_tok = "".join((".", "leo", "/"))
+    win_path_sample = "C:\\" + "".join(("Us", "ers")) + "\\demo\\notes.txt"
+    unix_path_sample = "".join(("/ho", "me/")) + "demo/notes.txt"
+    raw_ipv4_sample = ".".join(("10", "42", "7", "9"))
+
+    with tempfile.TemporaryDirectory(prefix="verify_blog_selftest_") as tmp:
+        root = Path(tmp)
+
+        # 1. Private control-plane dir token leak in source and built dist HTML
+        d1 = root / "case_private_dir"
+        _write_utf8(d1 / "src" / "note.ts", f'const p = "{private_dir_tok}state.md";\n')
+        _write_utf8(d1 / "dist" / "index.html", _make_html(f"<p>{private_dir_tok}state.md</p>"))
+        r1_src = scan_redaction(d1)
+        r1_dist = scan_dist(d1, {"en": set(), "zh": set()})
+        ok1 = any("redaction[internal-draft-leak]" in v for v in r1_src) and any(
+            "dist-redaction[internal-draft-leak]" in v for v in r1_dist
+        )
+        cases.append(
+            {
+                "name": "private_dir_leak_source_and_dist",
+                "passed": ok1,
+                "src_hits": len(r1_src),
+                "dist_hits": sum(1 for v in r1_dist if "dist-redaction[internal-draft-leak]" in v),
+            }
+        )
+
+        # 2. Author plural pronouns (EN "we" and ZH plural)
+        d2 = root / "case_plural_pronouns"
+        _write_utf8(
+            d2 / "src" / "content" / "posts" / "en" / "sample-en.md",
+            _make_post("en", "sample-en", "We deployed the pipeline without review.", hero_img),
+        )
+        _write_utf8(
+            d2 / "src" / "content" / "posts" / "zh" / "sample-zh.md",
+            _make_post(
+                "zh",
+                "sample-zh",
+                f"{_ZH_PLURAL_PRONOUN}部署了流水线。",
+                hero_img,
+            ),
+        )
+        r2, _ = scan_content(d2)
+        ok2 = any("content[en-plural-pronoun]" in v for v in r2) and any(
+            "content[zh-plural-pronoun]" in v for v in r2
+        )
+        cases.append(
+            {
+                "name": "author_plural_pronouns_en_and_zh",
+                "passed": ok2,
+                "en_hits": sum(1 for v in r2 if "content[en-plural-pronoun]" in v),
+                "zh_hits": sum(1 for v in r2 if "content[zh-plural-pronoun]" in v),
+            }
+        )
+
+        # 3. Broken internal post links in source Markdown and built dist HTML
+        d3 = root / "case_broken_post_link"
+        _write_utf8(
+            d3 / "src" / "content" / "posts" / "en" / "sample-en.md",
+            _make_post("en", "sample-en", "See [Missing](/en/posts/ghost-slug/).", hero_img),
+        )
+        _write_utf8(
+            d3 / "dist" / "en" / "posts" / "sample-en" / "index.html",
+            _make_html('<a href="/zh/posts/ghost-slug/">Broken</a>'),
+        )
+        r3_src, slugs3 = scan_content(d3)
+        r3_dist = scan_dist(d3, slugs3)
+        ok3 = any("content[broken-post-link]" in v for v in r3_src) and any(
+            "dist[broken-post-link]" in v for v in r3_dist
+        )
+        cases.append(
+            {
+                "name": "broken_internal_post_link",
+                "passed": ok3,
+                "src_hits": sum(1 for v in r3_src if "content[broken-post-link]" in v),
+                "dist_hits": sum(1 for v in r3_dist if "dist[broken-post-link]" in v),
+            }
+        )
+
+        # 4. Local filesystem paths (Windows and Unix) in source and dist HTML
+        d4 = root / "case_local_paths"
+        _write_utf8(
+            d4 / "src" / "paths.ts",
+            f'const a = "{win_path_sample}";\nconst b = "{unix_path_sample}";\n',
+        )
+        _write_utf8(
+            d4 / "dist" / "index.html",
+            _make_html(f"<p>{win_path_sample}</p><p>{unix_path_sample}</p>"),
+        )
+        r4_src = scan_redaction(d4)
+        r4_dist = scan_dist(d4, {"en": set(), "zh": set()})
+        ok4 = (
+            any("redaction[local-win-path]" in v for v in r4_src)
+            and any("redaction[local-unix-path]" in v for v in r4_src)
+            and any("dist-redaction[local-win-path]" in v for v in r4_dist)
+            and any("dist-redaction[local-unix-path]" in v for v in r4_dist)
+        )
+        cases.append(
+            {
+                "name": "local_filesystem_paths_win_and_unix",
+                "passed": ok4,
+                "src_hits": len(r4_src),
+                "dist_hits": sum(
+                    1
+                    for v in r4_dist
+                    if "dist-redaction[local-win-path]" in v
+                    or "dist-redaction[local-unix-path]" in v
+                ),
+            }
+        )
+
+        # 5. Raw IPv4 in source and built dist HTML
+        d5 = root / "case_raw_ipv4"
+        _write_utf8(d5 / "src" / "host.ts", f'const ip = "{raw_ipv4_sample}";\n')
+        _write_utf8(d5 / "dist" / "index.html", _make_html(f"<code>{raw_ipv4_sample}</code>"))
+        r5_src = scan_redaction(d5)
+        r5_dist = scan_dist(d5, {"en": set(), "zh": set()})
+        ok5 = any("redaction[raw-ipv4]" in v for v in r5_src) and any(
+            "dist-redaction[raw-ipv4]" in v for v in r5_dist
+        )
+        cases.append(
+            {
+                "name": "raw_ipv4_source_and_dist",
+                "passed": ok5,
+                "src_hits": sum(1 for v in r5_src if "redaction[raw-ipv4]" in v),
+                "dist_hits": sum(1 for v in r5_dist if "dist-redaction[raw-ipv4]" in v),
+            }
+        )
+
+        # 6. Missing image in source and built dist HTML
+        d6 = root / "case_missing_image"
+        _write_utf8(
+            d6 / "src" / "content" / "posts" / "en" / "sample-en.md",
+            _make_post(
+                "en",
+                "sample-en",
+                "![Fig](/images/posts/p11-fig2-three-state-memory-admission-funnel-styleC.png)",
+                hero_img,
+            ),
+        )
+        _write_utf8(
+            d6 / "dist" / "en" / "posts" / "sample-en" / "index.html",
+            _make_html(f'<img src="{hero_img}" alt="Missing">'),
+        )
+        r6_src, slugs6 = scan_content(d6)
+        r6_dist = scan_dist(d6, slugs6)
+        ok6 = (
+            any("content[hero-missing]" in v for v in r6_src)
+            and any("content[image-missing]" in v for v in r6_src)
+            and any("dist[broken-html-image]" in v for v in r6_dist)
+        )
+        cases.append(
+            {
+                "name": "missing_image_source_and_dist",
+                "passed": ok6,
+                "src_hits": sum(
+                    1
+                    for v in r6_src
+                    if "content[hero-missing]" in v or "content[image-missing]" in v
+                ),
+                "dist_hits": sum(1 for v in r6_dist if "dist[broken-html-image]" in v),
+            }
+        )
+
+        # 7. Missing Part 10 -> Part 11 link in built dist HTML
+        d7 = root / "case_p10_to_p11_link"
+        _write_utf8(
+            d7 / "dist" / "en" / "posts" / PART10_SLUG / "index.html",
+            _make_html("<p>Part 10 without next link</p>"),
+        )
+        r7_dist = scan_dist(d7, {"en": {PART10_SLUG, PART11_SLUG}, "zh": set()})
+        ok7 = any("dist[missing-part10-to-part11-link]" in v for v in r7_dist)
+        cases.append(
+            {
+                "name": "missing_part10_to_part11_link",
+                "passed": ok7,
+                "dist_hits": sum(
+                    1 for v in r7_dist if "dist[missing-part10-to-part11-link]" in v
+                ),
+            }
+        )
+
+    return all(c["passed"] for c in cases), cases
+
+
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     default_blog_dir = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
@@ -769,6 +1051,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         help="Also validate built static artifacts in dist/.",
     )
     parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="Run fail-closed negative counterexample self-tests in an isolated temporary directory.",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Emit machine-readable JSON summary to stdout.",
@@ -778,6 +1065,29 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv)
+    if args.self_test:
+        ok, cases = run_self_test()
+        report = {
+            "ok": ok,
+            "mode": "self-test",
+            "cases_total": len(cases),
+            "cases_passed": sum(1 for c in cases if c["passed"]),
+            "cases": cases,
+        }
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        elif ok:
+            print(
+                f"[PASS] verify_blog --self-test: {report['cases_passed']}/{report['cases_total']} "
+                "negative counterexamples caught fail-closed"
+            )
+        else:
+            print("[FAIL] verify_blog --self-test: one or more counterexamples escaped", file=sys.stderr)
+            for case in cases:
+                if not case["passed"]:
+                    print(f"  - {case}", file=sys.stderr)
+        return 0 if ok else 2
+
     blog_dir = Path(args.blog_dir).resolve()
     source_dir = Path(args.source_dir).resolve() if args.source_dir else None
 

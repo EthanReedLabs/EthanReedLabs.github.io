@@ -168,6 +168,17 @@ WHITELIST_PARTS: Tuple[SeriesPart, ...] = (
         tags_en=("l4-engineering-os", "recipe-compiler", "blind-heldout", "bidirectional-ratchet", "empirical-study"),
         tags_zh=("L4自编译OS", "配方编译器", "盲测留出集", "双向棘轮", "实证对照"),
     ),
+    SeriesPart(
+        translation_key="sulde-series-11",
+        slug="tiered-gates-ledger-and-memory-admission",
+        pub_date="2027-01-02",
+        series_order=11,
+        hero_image_name="p11-fig1-tiered-gates-and-route-b-ceiling-styleC.png",
+        en_source="11-en-tiered-gates-ledger-and-memory-admission.md",
+        zh_source="11-zh-tiered-gates-ledger-and-memory-admission.md",
+        tags_en=("tiered-gates", "quality-ledger", "no-go-discipline", "memory-admission", "windows-ops"),
+        tags_zh=("分级门禁", "版本化台账", "诚实NO-GO", "三态记忆准入", "Windows热升"),
+    ),
 )
 
 WHITELIST_IMAGES: Tuple[str, ...] = (
@@ -225,12 +236,20 @@ WHITELIST_SHARED_V30_IMAGES: Tuple[str, ...] = (
 
 WHITELIST_SHARED_V30_IMAGE_SET = frozenset(WHITELIST_SHARED_V30_IMAGES)
 
+WHITELIST_SHARED_V31_IMAGES: Tuple[str, ...] = (
+    "p11-fig1-tiered-gates-and-route-b-ceiling-styleC.png",
+    "p11-fig2-three-state-memory-admission-funnel-styleC.png",
+)
+
+WHITELIST_SHARED_V31_IMAGE_SET = frozenset(WHITELIST_SHARED_V31_IMAGES)
+
 WHITELIST_SHARED_IMAGE_SET = (
     WHITELIST_SHARED_V26_IMAGE_SET
     | WHITELIST_SHARED_V27_IMAGE_SET
     | WHITELIST_SHARED_V28_IMAGE_SET
     | WHITELIST_SHARED_V29_IMAGE_SET
     | WHITELIST_SHARED_V30_IMAGE_SET
+    | WHITELIST_SHARED_V31_IMAGE_SET
 )
 
 ARTICLE_ROUTE_MAP: Dict[str, str] = {}
@@ -248,6 +267,7 @@ _SHARED_V27_IMAGE_REF_RE = re.compile(r"(!\[[^\]]*\]\()assets/v27/([^)\s]+\.png)
 _SHARED_V28_IMAGE_REF_RE = re.compile(r"(!\[[^\]]*\]\()assets/v28/([^)\s]+\.png)(\))")
 _SHARED_V29_IMAGE_REF_RE = re.compile(r"(!\[[^\]]*\]\()assets/v29/([^)\s]+\.png)(\))")
 _SHARED_V30_IMAGE_REF_RE = re.compile(r"(!\[[^\]]*\]\()assets/v30/([^)\s]+\.png)(\))")
+_SHARED_V31_IMAGE_REF_RE = re.compile(r"(!\[[^\]]*\]\()assets/v31/([^)\s]+\.png)(\))")
 _POST_IMG_CHECK_RE = re.compile(r"!\[[^\]]*\]\((/images/posts/[^)\s]+)\)")
 _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+\.md(?:#[^)\s]*)?)\)")
 
@@ -374,6 +394,16 @@ def rewrite_links_and_images(body: str, lang: str, source_name: str) -> str:
 
     updated = _SHARED_V30_IMAGE_REF_RE.sub(_replace_v30_img, updated)
 
+    def _replace_v31_img(match: re.Match) -> str:
+        prefix, filename, suffix = match.group(1), match.group(2), match.group(3)
+        if "/" in filename or filename not in WHITELIST_SHARED_V31_IMAGE_SET:
+            raise ValueError(
+                f"{source_name}: v31 image '{filename}' is not in the explicit shared Style C whitelist"
+            )
+        return f"{prefix}/images/posts/{filename}{suffix}"
+
+    updated = _SHARED_V31_IMAGE_REF_RE.sub(_replace_v31_img, updated)
+
     if "assets/v24/" in updated:
         raise ValueError(
             f"{source_name}: unrewritten 'assets/v24/' reference remains after image rewrite"
@@ -397,6 +427,10 @@ def rewrite_links_and_images(body: str, lang: str, source_name: str) -> str:
     if "assets/v30/" in updated:
         raise ValueError(
             f"{source_name}: unrewritten 'assets/v30/' reference remains after image rewrite"
+        )
+    if "assets/v31/" in updated:
+        raise ValueError(
+            f"{source_name}: unrewritten 'assets/v31/' reference remains after image rewrite"
         )
 
     for img_match in _POST_IMG_CHECK_RE.finditer(updated):
@@ -600,6 +634,7 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
     v28_dir = source_dir / "assets" / "v28"
     v29_dir = source_dir / "assets" / "v29"
     v30_dir = source_dir / "assets" / "v30"
+    v31_dir = source_dir / "assets" / "v31"
     if not v24_dir.is_dir():
         print(f"ERROR: missing assets/v24 directory in source: {v24_dir}", file=sys.stderr)
         return 2
@@ -620,6 +655,9 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
         return 2
     if not v30_dir.is_dir():
         print(f"ERROR: missing assets/v30 directory in source: {v30_dir}", file=sys.stderr)
+        return 2
+    if not v31_dir.is_dir():
+        print(f"ERROR: missing assets/v31 directory in source: {v31_dir}", file=sys.stderr)
         return 2
 
     images_zh_out_dir = blog_dir / "public" / "images" / "posts"
@@ -744,6 +782,23 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
         else:
             shared_v30_unchanged += 1
 
+    shared_v31_written = 0
+    shared_v31_unchanged = 0
+    for filename in WHITELIST_SHARED_V31_IMAGES:
+        src_shared_img = v31_dir / filename
+        if not src_shared_img.is_file():
+            print(f"ERROR: missing whitelisted v31 shared image: {src_shared_img}", file=sys.stderr)
+            return 2
+        shared_payload = src_shared_img.read_bytes()
+        if not shared_payload.startswith(PNG_MAGIC):
+            print(f"ERROR: invalid PNG magic bytes (v31): {src_shared_img}", file=sys.stderr)
+            return 2
+        status = write_bytes_idempotent(images_zh_out_dir / filename, shared_payload, dry_run)
+        if status == "written":
+            shared_v31_written += 1
+        else:
+            shared_v31_unchanged += 1
+
     post_written = 0
     post_unchanged = 0
     for part in WHITELIST_PARTS:
@@ -769,6 +824,7 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
     shared_v28_total = len(WHITELIST_SHARED_V28_IMAGES)
     shared_v29_total = len(WHITELIST_SHARED_V29_IMAGES)
     shared_v30_total = len(WHITELIST_SHARED_V30_IMAGES)
+    shared_v31_total = len(WHITELIST_SHARED_V31_IMAGES)
     print(
         f"[{mode_label}] posts: {post_written} written, {post_unchanged} unchanged "
         f"(total {len(WHITELIST_PARTS) * 2}); "
@@ -779,7 +835,8 @@ def sync_all(source_dir: Path, blog_dir: Path, dry_run: bool) -> int:
         f"shared_v28={shared_v28_written} written/{shared_v28_unchanged} unchanged ({shared_v28_total}), "
         f"shared_v29={shared_v29_written} written/{shared_v29_unchanged} unchanged ({shared_v29_total}), "
         f"shared_v30={shared_v30_written} written/{shared_v30_unchanged} unchanged ({shared_v30_total}), "
-        f"total={zh_total + en_total + shared_v26_total + shared_v27_total + shared_v28_total + shared_v29_total + shared_v30_total}"
+        f"shared_v31={shared_v31_written} written/{shared_v31_unchanged} unchanged ({shared_v31_total}), "
+        f"total={zh_total + en_total + shared_v26_total + shared_v27_total + shared_v28_total + shared_v29_total + shared_v30_total + shared_v31_total}"
     )
     return 0
 
